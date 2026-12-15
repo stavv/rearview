@@ -366,6 +366,14 @@ describe("EncounterSession speech-to-text", () => {
       text: "license and registration.",
       overlap_ms: 500,
     });
+    // Each word is kept once, in encounter time, for the summary to regroup across the edge.
+    expect(
+      (await env.ENCOUNTER_SESSION.getByName(id).getLog(0))?.words,
+    ).toEqual([
+      { text: " Hello", startMs: 1000, endMs: 1400 },
+      { text: " license", startMs: 4800, endMs: 5400 },
+      { text: " and registration.", startMs: 5500, endMs: 6500 },
+    ]);
     client.ws.close();
   });
 
@@ -495,6 +503,49 @@ describe("EncounterSession coaching", () => {
     expect(requests[0]?.turnText).toBe("Can I search your car?");
     expect(requests[0]?.sections.map((s) => s.id)).toEqual(["consent-search"]);
     expect(await speakers(id)).toEqual(["officer", "officer"]);
+    // Stored for the summary at the end of the turn it answered ("car?" ends at 5.7 s).
+    expect(
+      (await env.ENCOUNTER_SESSION.getByName(id).getLog(0))?.coaching,
+    ).toEqual([
+      {
+        tMs: 5700,
+        text: "You can calmly say you don't consent.",
+        citation: null,
+      },
+    ]);
+    client.ws.close();
+  });
+
+  it("stores a cited coaching line with its citation, in time order", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([
+        [
+          { text: "License.", startMs: 0, endMs: 600 },
+          { text: "Registration.", startMs: 2000, endMs: 2600 },
+        ],
+      ]),
+    );
+    const citation = {
+      sectionId: "documents",
+      level: "state" as const,
+      source: "Fixture Law § 1",
+    };
+    let call = 0;
+    await useCoach(id, async () => ({
+      speaker: "officer",
+      line: { type: "coach", text: `Line ${call++}.`, citation },
+    }));
+    sendWindow(client, 0);
+    await client.next();
+    await settled(id);
+    expect(
+      (await env.ENCOUNTER_SESSION.getByName(id).getLog(0))?.coaching,
+    ).toEqual([
+      { tMs: 600, text: "Line 0.", citation },
+      { tMs: 2600, text: "Line 1.", citation },
+    ]);
     client.ws.close();
   });
 

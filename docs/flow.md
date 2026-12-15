@@ -78,6 +78,7 @@ sequenceDiagram
     L-->>D: { speakers per line, coaching: text + citation | none }
     D->>D: update speaker labels (user / officer / unattributed)
     alt coaching line
+        D->>D: keep the line (time, text, citation) for the summary
         D-->>C: ws: coach { text, citation }
         C->>C: speechSynthesis → earbud, reset heartbeat timer
     else nothing
@@ -121,15 +122,25 @@ sequenceDiagram
     C->>D: ws: end
     D->>F: create(id: {encounterId}-r1)
     F->>D: step "load-log": get log
-    D-->>F: rows
-    F->>L: step "summarize": timeline, questions, answers, possible issues (cite timestamps)
-    L-->>F: summary
+    D-->>F: windows, words with times, coaching lines
+    F->>F: cut words into short pieces (pauses, sentence ends)
+    loop each batch of 80 pieces
+        F->>L: step "conversation-n": numbered pieces
+        L-->>F: lines: last piece + speaker each
+    end
+    F->>F: build lines from the words (text never from the LLM)
+    F->>L: step "overview": numbered lines
+    L-->>F: items: kind (question / answer / issue) + line number + text
     F->>D: step "persist": save summary (an older revision never replaces a newer one)
     C->>D: GET /api/encounters/{id}/summary
     D-->>C: summary
 ```
 
-Each step is named and idempotent: a retry never writes the summary twice. The DO closes the encounter itself when `end` arrives. The timeline comes from the log, not from the LLM; if the "summarize" step still fails after its retries, the summary is saved with the timeline and `written: false`.
+Each step is named and idempotent: a retry never writes the summary twice. The DO closes the encounter itself when `end` arrives.
+
+Windows are only how audio travels: a sentence can cross a window edge, or be shorter than one window. So the summary groups the stored words into real lines. The LLM only decides where each line ends and who spoke; the code builds each line's text from the words, so nothing said can be changed or invented. The code checks that the lines cover every piece once, in order. If a "conversation" step still fails after its retries, that batch is split at 1 s pauses with every line `unattributed`. A window that was never transcribed becomes one "[audio not transcribed]" line.
+
+Each overview item names a line by number, and the code takes its time from that line, so every item leads to a real moment in the audio. Items with an unknown kind or line are dropped. If the "overview" step still fails after its retries, the summary is saved with the full conversation and `written: false`.
 
 ## 6. Connection lost, or the client is gone
 
@@ -161,7 +172,7 @@ sequenceDiagram
 
 A WebSocket that closes without a Stop doesn't close the encounter; only the alarm or a confirmed Stop does. Each summary run gets its own Workflow instance ID, `{encounterId}-r{revision}`. Per the Workflows docs, `create()` throws `instance.already_exists` when the ID belongs to an instance still within retention (3 days on Free), whether it finished or not; IDs can be up to 100 characters. The revision is stored in the DO before `create()`, so a retried `create()` for the same revision hits `instance.already_exists`, which the DO treats as "already started". The persist step keeps only the newest revision. Audio captured while offline that never reached the DO is lost only if the phone dies before it reconnects.
 
-## 7. Play back audio for a transcript line
+## 7. Play back audio from a line
 
 ```mermaid
 sequenceDiagram
@@ -175,3 +186,5 @@ sequenceDiagram
     R-->>W: wav
     W-->>C: audio/wav (bucket is never public)
 ```
+
+The summary lists every stored window with its time range. To play from a line, the client finds the window that holds the line's start and starts there, partway into it. It schedules the next windows back to back, so the stop plays without gaps.

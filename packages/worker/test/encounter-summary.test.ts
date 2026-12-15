@@ -77,21 +77,20 @@ function storedSummary(id: string): Promise<EncounterSummary | null> {
 }
 
 describe("EncounterSummary Workflow", () => {
-  it("loads the log, writes the lists and persists the summary", async () => {
+  it("groups the words into lines, writes the overview and persists the summary", async () => {
     const id = crypto.randomUUID();
     await using instance = await introspectWorkflowInstance(
       env.ENCOUNTER_SUMMARY,
       summaryInstanceId(id, 1),
     );
     await instance.modify(async (m) => {
-      await m.mockStepResult(
-        { name: "summarize" },
-        {
-          questionsAsked: ["[0:01] License?"],
-          answersGiven: ["[0:06] Here."],
-          possibleIssues: [],
-        },
-      );
+      await m.mockStepResult({ name: "conversation-1" }, [
+        { first: 0, last: 0, speaker: "officer" },
+        { first: 1, last: 1, speaker: "user" },
+      ]);
+      await m.mockStepResult({ name: "overview" }, [
+        { kind: "question", text: "Asked for license.", tMs: 1000 },
+      ]);
     });
     await recordAndEnd(id, ["License?", "", "Here."]);
     await instance.waitForStatus("complete");
@@ -102,16 +101,21 @@ describe("EncounterSummary Workflow", () => {
       partial: false,
       written: true,
       timeline: [
-        { seq: 0, tStartMs: 0, speaker: "unattributed", text: "License?" },
-        { seq: 2, tStartMs: 10_000, speaker: "unattributed", text: "Here." },
+        { startMs: 1000, endMs: 2000, speaker: "officer", text: "License?" },
+        // The fake STT says 1000 ms into audio that starts with 500 ms of the previous window.
+        { startMs: 10_500, endMs: 11_500, speaker: "user", text: "Here." },
       ],
-      questionsAsked: ["[0:01] License?"],
-      answersGiven: ["[0:06] Here."],
-      possibleIssues: [],
+      coaching: [],
+      audio: [
+        { seq: 0, startMs: 0, endMs: 5000 },
+        { seq: 1, startMs: 5000, endMs: 10_000 },
+        { seq: 2, startMs: 10_000, endMs: 15_000 },
+      ],
+      overview: [{ kind: "question", text: "Asked for license.", tMs: 1000 }],
     });
   });
 
-  it("keeps the timeline when the LLM step keeps failing", async () => {
+  it("keeps every word when the LLM steps keep failing", async () => {
     const id = crypto.randomUUID();
     await using instance = await introspectWorkflowInstance(
       env.ENCOUNTER_SUMMARY,
@@ -120,17 +124,25 @@ describe("EncounterSummary Workflow", () => {
     await instance.modify(async (m) => {
       await m.disableRetryDelays();
       await m.mockStepError(
-        { name: "summarize" },
+        { name: "conversation-1" },
+        new Error("3036: Account limited"),
+      );
+      await m.mockStepError(
+        { name: "overview" },
         new Error("3036: Account limited"),
       );
     });
-    await recordAndEnd(id, ["License?"]);
+    await recordAndEnd(id, ["License?", "Here."]);
     await instance.waitForStatus("complete");
 
     const summary = await storedSummary(id);
     expect(summary?.written).toBe(false);
-    expect(summary?.timeline).toHaveLength(1);
-    expect(summary?.questionsAsked).toEqual([]);
+    expect(summary?.overview).toEqual([]);
+    // Fallback: split at the pause, nobody named. (Window 1 audio starts 500 ms early: overlap.)
+    expect(summary?.timeline).toEqual([
+      { startMs: 1000, endMs: 2000, speaker: "unattributed", text: "License?" },
+      { startMs: 5500, endMs: 6500, speaker: "unattributed", text: "Here." },
+    ]);
   });
 
   it("never lets an older revision overwrite a newer one, and skips a superseded run", async () => {
@@ -149,10 +161,10 @@ describe("EncounterSummary Workflow", () => {
       revision,
       partial: true,
       timeline: [],
+      coaching: [],
+      audio: [],
       written: true,
-      questionsAsked: [`r${revision}`],
-      answersGiven: [],
-      possibleIssues: [],
+      overview: [{ kind: "issue", text: `r${revision}`, tMs: 0 }],
     });
     await stub.saveSummary(summary(2));
     await stub.saveSummary(summary(1));
@@ -162,6 +174,11 @@ describe("EncounterSummary Workflow", () => {
       state.storage.sql.exec("UPDATE encounter SET summary_revision = 2");
     });
     expect(await stub.getLog(1)).toBeNull();
-    expect(await stub.getLog(2)).toEqual({ status: "open", rows: [] });
+    expect(await stub.getLog(2)).toEqual({
+      status: "open",
+      rows: [],
+      words: [],
+      coaching: [],
+    });
   });
 });

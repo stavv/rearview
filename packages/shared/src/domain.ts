@@ -15,30 +15,62 @@ export interface Citation {
   source: string;
 }
 
-/** One line of the written summary, pointing back to the audio window it came from. */
+/** A line Rearview spoke into the earbud. It has no audio of its own. */
+export interface CoachingLine {
+  /** Milliseconds from the start of the encounter: the end of the turn it answered. */
+  tMs: number;
+  text: string;
+  citation: Citation | null;
+}
+
+/**
+ * One line of the conversation: what one person said, as the summary grouped it. The text is
+ * always the transcribed words themselves; the LLM only decides where lines start and who spoke.
+ */
 export interface SummaryLine {
-  seq: number;
   /** Milliseconds from the start of the encounter. */
-  tStartMs: number;
+  startMs: number;
+  endMs: number;
   speaker: Speaker;
   text: string;
 }
 
-/** The written summary for a lawyer. A new revision replaces the old one when late audio arrives. */
+/** One stored audio window, for playback. Windows that never reached the server are missing. */
+export interface AudioWindowRef {
+  seq: number;
+  startMs: number;
+  endMs: number;
+}
+
+export type OverviewKind = "question" | "answer" | "issue";
+
+/** One Overview card: a question, an answer or a possible issue, pointing at a conversation line. */
+export interface OverviewItem {
+  kind: OverviewKind;
+  text: string;
+  /** Start of the conversation line it refers to. */
+  tMs: number;
+}
+
+/** The summary for a lawyer. A new revision replaces the old one when late audio arrives. */
 export interface EncounterSummary {
   encounterId: string;
   revision: number;
   /** True when the encounter was `interrupted` (the summary covers only what reached the server). */
   partial: boolean;
+  /** The conversation, in time order. */
   timeline: SummaryLine[];
+  /** What Rearview told the user, oldest first, to interleave with the timeline by time. */
+  coaching: CoachingLine[];
+  /** Stored audio windows in time order. */
+  audio: AudioWindowRef[];
   /**
-   * False when the LLM couldn't write the lists below (they are then empty).
+   * False when the LLM couldn't write the overview (it is then empty).
    * The timeline and the audio are complete either way.
    */
   written: boolean;
-  questionsAsked: string[];
-  answersGiven: string[];
-  possibleIssues: string[];
+  /** Questions, answers and possible issues in time order. */
+  overview: OverviewItem[];
 }
 
 /** One row of the Stops screen. */

@@ -166,10 +166,10 @@ function summary(encounterId: string): EncounterSummary {
     revision: 1,
     partial: false,
     timeline: [],
+    coaching: [],
+    audio: [],
     written: true,
-    questionsAsked: [],
-    answersGiven: [],
-    possibleIssues: [],
+    overview: [],
   };
 }
 

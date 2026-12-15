@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   type AudioWindowHeader,
+  type CoachingLine,
+  type CorpusLevel,
   type DegradedReason,
   decodeAudioFrame,
   type EncounterStatus,
@@ -18,10 +20,10 @@ import {
   workersAiCoach,
 } from "./coach";
 import { audioKey, interruptTimeoutMs, summaryInstanceId } from "./config";
+import type { LogRow } from "./conversation";
 import { loadCorpus } from "./corpora";
 import { type Corpus, retrieve } from "./corpus";
 import { type SpeechToText, workersAiSpeechToText } from "./stt";
-import type { LogRow } from "./summarize";
 import {
   advanceTurns,
   joinWords,
@@ -63,13 +65,12 @@ export const CLOSE_STORAGE_FAILED = 1011;
 export interface EncounterLog {
   status: EncounterStatus;
   rows: LogRow[];
+  /** Every transcribed word, in time order. */
+  words: TimedWord[];
+  coaching: CoachingLine[];
 }
 
-const SPEAKERS: readonly LogRow["speaker"][] = [
-  "user",
-  "officer",
-  "unattributed",
-];
+const LEVELS: readonly CorpusLevel[] = ["federal", "state", "city"];
 
 export type OpenResult =
   | { ok: true; ticket: string; created: boolean }
@@ -146,6 +147,15 @@ export class EncounterSession extends DurableObject<Env> {
         started_revision INTEGER NOT NULL DEFAULT 0
       );
       -- The newest summary only; an older revision never overwrites a newer one.
+      -- Lines spoken into the earbud, kept for the summary.
+      CREATE TABLE IF NOT EXISTS coaching (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        t_ms INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        section_id TEXT,
+        level TEXT,
+        source TEXT
+      );
       CREATE TABLE IF NOT EXISTS summary (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         revision INTEGER NOT NULL,
@@ -167,6 +177,16 @@ export class EncounterSession extends DurableObject<Env> {
         speaker TEXT NOT NULL DEFAULT 'unattributed',
         -- 1 once a turn labeled this window; a second, different label makes it unattributed.
         speaker_set INTEGER NOT NULL DEFAULT 0
+      );
+      -- Each transcribed word with its time from encounter start, so the summary can group
+      -- words into real sentences across window edges.
+      CREATE TABLE IF NOT EXISTS words (
+        seq INTEGER NOT NULL,
+        idx INTEGER NOT NULL,
+        start_ms INTEGER NOT NULL,
+        end_ms INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY (seq, idx)
       );
     `);
   }
@@ -310,26 +330,59 @@ export class EncounterSession extends DurableObject<Env> {
     await this.settled();
     const encounter = this.requireEncounter();
     if (revision < encounter.summary_revision) return null;
-    const rows = this.ctx.storage.sql
+    const sql = this.ctx.storage.sql;
+    const rows = sql
       .exec<{
         seq: number;
         t_start_ms: number;
-        speaker: string;
+        t_end_ms: number;
         text: string | null;
-      }>("SELECT seq, t_start_ms, speaker, text FROM windows ORDER BY seq")
+      }>("SELECT seq, t_start_ms, t_end_ms, text FROM windows ORDER BY seq")
+      .toArray()
+      .map((row) => ({
+        seq: row.seq,
+        tStartMs: row.t_start_ms,
+        tEndMs: row.t_end_ms,
+        text: row.text,
+      }));
+    const words = sql
+      .exec<{ start_ms: number; end_ms: number; text: string }>(
+        "SELECT start_ms, end_ms, text FROM words ORDER BY start_ms, seq, idx",
+      )
+      .toArray()
+      .map((row) => ({
+        startMs: row.start_ms,
+        endMs: row.end_ms,
+        text: row.text,
+      }));
+    return {
+      status: toStatus(encounter.status),
+      rows,
+      words,
+      coaching: this.coachingLines(),
+    };
+  }
+
+  private coachingLines(): CoachingLine[] {
+    return this.ctx.storage.sql
+      .exec<{
+        t_ms: number;
+        text: string;
+        section_id: string | null;
+        level: string | null;
+        source: string | null;
+      }>(
+        "SELECT t_ms, text, section_id, level, source FROM coaching ORDER BY t_ms, id",
+      )
       .toArray()
       .map((row) => {
-        const speaker = SPEAKERS.find((s) => s === row.speaker);
-        if (speaker === undefined)
-          throw new Error(`Unknown speaker "${row.speaker}"`);
-        return {
-          seq: row.seq,
-          tStartMs: row.t_start_ms,
-          speaker,
-          text: row.text,
-        };
+        const level = LEVELS.find((l) => l === row.level);
+        const citation =
+          row.section_id === null || row.source === null || level === undefined
+            ? null
+            : { sectionId: row.section_id, level, source: row.source };
+        return { tMs: row.t_ms, text: row.text, citation };
       });
-    return { status: toStatus(encounter.status), rows };
   }
 
   /** Stores a summary unless a newer revision is already stored. Safe to repeat. */
@@ -411,12 +464,24 @@ export class EncounterSession extends DurableObject<Env> {
         initialPrompt: this.previousText(header.seq),
       });
       const kept = wordsInWindow(words, overlapMs, header);
-      this.ctx.storage.sql.exec(
+      const sql = this.ctx.storage.sql;
+      sql.exec(
         "UPDATE windows SET text = ?, overlap_ms = ? WHERE seq = ?",
         joinWords(kept),
         overlapMs,
         header.seq,
       );
+      sql.exec("DELETE FROM words WHERE seq = ?", header.seq);
+      for (const [idx, word] of kept.entries()) {
+        sql.exec(
+          "INSERT INTO words (seq, idx, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?)",
+          header.seq,
+          idx,
+          Math.round(word.startMs),
+          Math.round(word.endMs),
+          word.text,
+        );
+      }
       return kept;
     } catch (error) {
       console.error(`STT failed for window ${header.seq}`, error);
@@ -475,6 +540,15 @@ export class EncounterSession extends DurableObject<Env> {
       { speaker: decision.speaker, text },
     ].slice(-RECENT_TURNS);
     if (decision.line !== null) {
+      const { text: lineText, citation } = decision.line;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO coaching (t_ms, text, section_id, level, source) VALUES (?, ?, ?, ?, ?)",
+        last.endMs,
+        lineText,
+        citation?.sectionId ?? null,
+        citation?.level ?? null,
+        citation?.source ?? null,
+      );
       for (const ws of this.ctx.getWebSockets()) send(ws, decision.line);
     }
   }

@@ -31,7 +31,9 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 ## After the stop
 
 1. The user taps the player's **Pause** button, the only control that works. It asks *"Stop playback?"* with *Keep playing* / *Stop*; **Stop** ends the encounter and opens Stops. There is no real pause. If the phone dies or the app is killed mid-stop, Rearview closes the encounter on its own and keeps everything that reached the server.
-2. Rearview produces a written summary for a lawyer: a timeline with timestamps, what was asked, what was answered, and possible issues. Each line can be checked against the stored audio.
+2. Rearview produces a summary for a lawyer, in two tabs:
+   - **Log:** the conversation, line by line, with who spoke and when, and Rearview's own coaching lines in place. It plays like a music player, and the line being heard is highlighted.
+   - **Overview:** what was asked, what was answered, and possible issues, in time order. Tapping one plays the Log from that moment.
 3. Lines where Rearview couldn't tell who spoke are marked `unattributed`, never guessed.
 4. Later, the user opens **Stops** from the menu to see all their past stops ("Summary ready" or "Interrupted") and go through each summary.
 

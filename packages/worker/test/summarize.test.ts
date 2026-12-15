@@ -1,59 +1,52 @@
+import type { SummaryLine } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
+import { clock, NOT_TRANSCRIBED } from "../src/conversation";
 import {
-  buildSummaryMessages,
-  clock,
-  interpretSummary,
-  NOT_TRANSCRIBED,
-  timelineOf,
-  writeSummary,
+  buildOverviewMessages,
+  interpretOverview,
+  writeOverview,
 } from "../src/summarize";
 
-describe("timelineOf", () => {
-  it("drops silent windows and marks untranscribed ones", () => {
-    expect(
-      timelineOf([
-        { seq: 0, tStartMs: 0, speaker: "officer", text: "License please." },
-        { seq: 1, tStartMs: 5000, speaker: "unattributed", text: "" },
-        { seq: 2, tStartMs: 10_000, speaker: "unattributed", text: null },
-      ]),
-    ).toEqual([
-      { seq: 0, tStartMs: 0, speaker: "officer", text: "License please." },
-      {
-        seq: 2,
-        tStartMs: 10_000,
-        speaker: "unattributed",
-        text: NOT_TRANSCRIBED,
-      },
-    ]);
-  });
-});
+const lines: SummaryLine[] = [
+  { startMs: 0, endMs: 2000, speaker: "officer", text: "License, please." },
+  { startMs: 4000, endMs: 5000, speaker: "user", text: "Here you go." },
+  { startMs: 65_000, endMs: 67_000, speaker: "officer", text: "Step out." },
+];
 
-describe("summary prompt and output", () => {
-  it("formats the transcript with clock times and speakers", () => {
+describe("overview prompt and output", () => {
+  it("numbers the lines with clock times and speakers", () => {
     expect(clock(0)).toBe("0:00");
     expect(clock(65_400)).toBe("1:05");
-    const [, user] = buildSummaryMessages([
-      { seq: 13, tStartMs: 65_000, speaker: "officer", text: "Step out." },
-    ]);
-    expect(user?.content).toBe("TRANSCRIPT:\n[1:05] [officer] Step out.");
+    const [, user] = buildOverviewMessages(lines);
+    expect(user?.content).toBe(
+      "CONVERSATION:\n[0] (0:00) [officer] License, please.\n[1] (0:04) [user] Here you go.\n[2] (1:05) [officer] Step out.",
+    );
   });
 
-  it("checks and trims the model's lists", () => {
+  it("takes each item's time from the line it names, and drops bad items", () => {
     expect(
-      interpretSummary({
-        questions_asked: [" [0:05] Asked for license. ", ""],
-        answers_given: [],
-        possible_issues: ["x".repeat(400)],
-      }),
-    ).toEqual({
-      questionsAsked: ["[0:05] Asked for license."],
-      answersGiven: [],
-      possibleIssues: ["x".repeat(300)],
-    });
-    expect(() => interpretSummary({ questions_asked: "no" })).toThrow(
-      /questions_asked/,
-    );
-    expect(() => interpretSummary(null)).toThrow();
+      interpretOverview(
+        {
+          items: [
+            { kind: "issue", line: 2, text: " No reason given. " },
+            { kind: "question", line: 0, text: "Asked for license." },
+            { kind: "answer", line: 1, text: "x".repeat(400) },
+            { kind: "question", line: 9, text: "No such line." },
+            { kind: "verdict", line: 0, text: "Unknown kind." },
+            { kind: "issue", line: 1.5, text: "Not a line number." },
+            { kind: "issue", line: 0, text: "  " },
+            "not an object",
+          ],
+        },
+        lines,
+      ),
+    ).toEqual([
+      { kind: "question", text: "Asked for license.", tMs: 0 },
+      { kind: "answer", text: "x".repeat(300), tMs: 4000 },
+      { kind: "issue", text: "No reason given.", tMs: 65_000 },
+    ]);
+    expect(() => interpretOverview({ items: "no" }, lines)).toThrow(/items/);
+    expect(() => interpretOverview(null, lines)).toThrow();
   });
 
   it("calls the model in JSON mode, and skips it when nothing was transcribed", async () => {
@@ -64,21 +57,15 @@ describe("summary prompt and output", () => {
     ): Promise<unknown> => {
       calls.push(inputs);
       return {
-        response:
-          '{"questions_asked":["[0:00] License?"],"answers_given":[],"possible_issues":[]}',
+        response: '{"items":[{"kind":"question","line":0,"text":"License?"}]}',
       };
     };
-    const line = {
-      seq: 0,
-      tStartMs: 0,
-      speaker: "officer" as const,
-      text: "License?",
-    };
-    expect((await writeSummary(run, "m", [line])).questionsAsked).toEqual([
-      "[0:00] License?",
+    expect(await writeOverview(run, "m", lines)).toEqual([
+      { kind: "question", text: "License?", tMs: 0 },
     ]);
     expect(calls[0]?.response_format).toMatchObject({ type: "json_schema" });
-    await writeSummary(run, "m", [{ ...line, text: NOT_TRANSCRIBED }]);
+    const silent = lines.map((line) => ({ ...line, text: NOT_TRANSCRIBED }));
+    expect(await writeOverview(run, "m", silent)).toEqual([]);
     expect(calls).toHaveLength(1);
   });
 });

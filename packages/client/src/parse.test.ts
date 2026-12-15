@@ -87,28 +87,44 @@ describe("HTTP responses", () => {
     ).toBe(false);
   });
 
-  it("parses a summary and rejects a bad speaker", () => {
+  it("parses a summary and rejects bad lines, windows and items", () => {
     const summary = {
       encounterId: "e1",
       revision: 1,
       partial: true,
-      timeline: [{ seq: 0, tStartMs: 0, speaker: "unattributed", text: "Hi" }],
+      timeline: [
+        { startMs: 0, endMs: 900, speaker: "unattributed", text: "Hi" },
+      ],
+      coaching: [
+        { tMs: 1200, text: "Stay calm.", citation: null },
+        {
+          tMs: 4000,
+          text: "You can decline a search.",
+          citation: { sectionId: "s", level: "federal", source: "4th Am." },
+        },
+      ],
+      audio: [{ seq: 0, startMs: 0, endMs: 5000 }],
       written: true,
-      questionsAsked: ["Where are you going?"],
-      answersGiven: [],
-      possibleIssues: [],
+      overview: [{ kind: "question", text: "Where are you going?", tMs: 0 }],
     };
     expect(parseEncounterSummary(summary)).toEqual({
       ok: true,
       value: summary,
     });
-    expect(
-      parseEncounterSummary({
-        ...summary,
-        timeline: [{ seq: 0, tStartMs: 0, speaker: "driver", text: "Hi" }],
-      }).ok,
-    ).toBe(false);
-    const { written: _, ...withoutWritten } = summary;
-    expect(parseEncounterSummary(withoutWritten).ok).toBe(false);
+    const bad = [
+      { timeline: [{ startMs: 0, endMs: 1, speaker: "driver", text: "Hi" }] },
+      { coaching: [{ tMs: -1, text: "x", citation: null }] },
+      { audio: [{ seq: 0, startMs: 0 }] },
+      { overview: [{ kind: "verdict", text: "x", tMs: 0 }] },
+      { overview: "none" },
+    ];
+    for (const change of bad) {
+      expect(parseEncounterSummary({ ...summary, ...change }).ok).toBe(false);
+    }
+    // The format before conversation lines: no audio list, plain string lists.
+    const { audio: _, overview: __, ...older } = summary;
+    expect(parseEncounterSummary({ ...older, questionsAsked: [] }).ok).toBe(
+      false,
+    );
   });
 });

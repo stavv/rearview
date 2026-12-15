@@ -96,7 +96,11 @@ Not drawn, to keep the diagram readable: the background job reads the log from t
 | `blob_key` | `encounters/{id}/{seq}.wav` |
 | `sha256` | Hash of the stored file |
 | `text` | Merged transcript for this window; null until transcribed (stays null if STT fails) |
-| `speaker` | `user` / `officer` / `unattributed` |
+| `speaker` | `user` / `officer` / `unattributed`, as labeled during the stop |
+
+Each transcribed word is also kept with its start and end time from encounter start. The summary groups these words into conversation lines across window edges.
+
+Each coaching line spoken into the earbud is also kept, with its time (the end of the turn it answered), its text and its citation. The summary shows these lines between the spoken lines. They have no audio of their own.
 
 Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), officer name/badge/agency, location.
 
@@ -127,7 +131,8 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 *v1:* files in `content/us-ny-nyc` (New York City). Each section is tagged with its level (`federal`, `state`, `city`) and its source, so a coaching line can cite exactly which rule it used.
 
 ### Background job: the summary
-- Named, idempotent steps: load the log → LLM writes a structured summary citing timestamps → persist it and mark the encounter closed. A retry never writes the summary twice.
+- Named, idempotent steps: load the log → LLM groups the words into conversation lines and names speakers (one step per batch) → LLM writes the overview (questions, answers, possible issues, each pointing at a line) → persist. A retry never writes the summary twice. See [flow.md](flow.md#5-end-of-encounter).
+- The client shows the summary in two tabs. **Log:** the conversation as a music player; the line being heard is highlighted, and coaching lines sit between the spoken lines. **Overview:** one time-ordered list; tapping an item plays the Log from that moment.
 
 *v1:* the `EncounterSummary` Workflow; no side effects outside `step.do`.
 

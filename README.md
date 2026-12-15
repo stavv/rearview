@@ -2,7 +2,7 @@
 
 A private voice coach for a police traffic stop, built on Cloudflare.
 
-During a stop, Rearview listens to the encounter and speaks short, calm lines into **one earbud**, only to the driver: what they can say, and reminders to stay safe. After the stop, it writes a summary with a timeline that the driver can give to a lawyer. Every line can be checked against the stored audio.
+During a stop, Rearview listens to the encounter and speaks short, calm lines into **one earbud**, only to the driver: what they can say, and reminders to stay safe. After the stop, it writes a summary that the driver can give to a lawyer: the whole conversation with who spoke and when, and an overview of questions, answers and possible issues. Every line can be checked against the stored audio.
 
 > **Legal information, not legal advice.** Rearview is not a lawyer and does not replace one. It covers one jurisdiction (New York City) and traffic stops only.
 
@@ -39,7 +39,7 @@ flowchart LR
     Session -- "STT per window,<br/>LLM per turn" --> AI
     Session -- "start (revision n)" --> Summary
     Summary -- "load log / save summary" --> Session
-    Summary -- "write lists" --> AI
+    Summary -- "group lines,<br/>write overview" --> AI
 ```
 
 | Assignment requirement | Where |
@@ -63,8 +63,9 @@ Details: [docs/architecture.md](docs/architecture.md) (components and data model
 - **No lost audio.** The phone keeps every window until the server acks it. After a dropped connection it reconnects with a fresh single-use ticket and resends what is missing, in order. The server ignores duplicates.
 - **Abandoned stops close themselves.** Each window resets a 2-minute alarm. If it fires, the stop becomes `interrupted` and is summarized with what arrived. `interrupted` is not final: late windows are still stored and the summary runs again as a new revision (`{id}-r{n}`). An older revision never replaces a newer one.
 - **Failures are announced, never silent.** If speech-to-text, the LLM or the daily quota fails, the audio is still archived and the phone speaks one fixed safe line. The phone also warns on its own when acks stop or the mic stops.
-- **Idempotent Workflow steps:** `load-log`, `summarize` (retried with backoff), `persist`. If the LLM still fails, the summary is saved with the full timeline and `written: false`.
-- **Speakers are never guessed.** A window is `unattributed` unless one clear label applies to it.
+- **Idempotent Workflow steps:** `load-log`, `conversation-1..n`, `overview` (both retried with backoff), `persist`. If grouping fails, lines are split at pauses with no speaker named. If the overview fails, the summary is saved with the full conversation and `written: false`.
+- **The AI never writes what was said.** The summary's lines are built from the stored words. The LLM only decides where lines end and who spoke, and each overview item points at a real line.
+- **Speakers are never guessed.** A line is `unattributed` unless the words make the speaker clear.
 
 ## Run locally
 

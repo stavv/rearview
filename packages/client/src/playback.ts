@@ -1,45 +1,93 @@
-import type { SummaryLine } from "@rearview/shared";
+import type {
+  AudioWindowRef,
+  CoachingLine,
+  SummaryLine,
+} from "@rearview/shared";
 import { type Api, ApiError } from "./api";
 
-/** One window placed on the AudioContext clock, in seconds. */
+/** One window placed on the AudioContext clock (seconds) and on the encounter clock (ms). */
 export interface ScheduledWindow {
-  seq: number;
   startS: number;
   endS: number;
+  /** Encounter time at `startS`: the window's start, or later when playback began inside it. */
+  encStartMs: number;
+}
+
+export type TranscriptItem =
+  | { kind: "spoken"; index: number; line: SummaryLine }
+  | { kind: "coach"; line: CoachingLine };
+
+/** Spoken lines and coaching lines in one list, by time; a spoken line comes first on a tie. */
+export function transcriptItems(
+  timeline: SummaryLine[],
+  coaching: CoachingLine[],
+): TranscriptItem[] {
+  const items: TranscriptItem[] = [];
+  let c = 0;
+  for (const [index, line] of timeline.entries()) {
+    for (; c < coaching.length; c++) {
+      const coach = coaching[c];
+      if (coach === undefined || coach.tMs >= line.startMs) break;
+      items.push({ kind: "coach", line: coach });
+    }
+    items.push({ kind: "spoken", index, line });
+  }
+  for (const coach of coaching.slice(c))
+    items.push({ kind: "coach", line: coach });
+  return items;
 }
 
 /**
- * The windows to play: every seq from 0 to the last timeline line. Silent windows have no line
- * but must still play, so the stop sounds continuous. Silence after the last line is skipped.
+ * The windows to play, in time order. Silent windows play too, so the stop sounds continuous;
+ * windows that start after the last line ends are skipped.
  */
-export function playbackSeqs(timeline: SummaryLine[]): number[] {
-  if (timeline.length === 0) return [];
-  const last = Math.max(...timeline.map((line) => line.seq));
-  return Array.from({ length: last + 1 }, (_, seq) => seq);
+export function playableWindows(
+  audio: AudioWindowRef[],
+  timeline: SummaryLine[],
+): AudioWindowRef[] {
+  const sorted = [...audio].sort((a, b) => a.startMs - b.startMs);
+  if (timeline.length === 0) return sorted;
+  const lastEnd = Math.max(...timeline.map((line) => line.endMs));
+  return sorted.filter((w) => w.startMs < lastEnd);
 }
 
-/** The window playing at `timeS`, or null between or outside windows. */
-export function seqAt(
+/** The window holding `ms`, else the next one after it; -1 when `ms` is past them all. */
+export function windowIndexAt(windows: AudioWindowRef[], ms: number): number {
+  const inside = windows.findIndex((w) => ms >= w.startMs && ms < w.endMs);
+  return inside !== -1 ? inside : windows.findIndex((w) => w.startMs > ms);
+}
+
+/**
+ * Encounter time (ms) at AudioContext time `timeS`: inside a window, its start plus the offset;
+ * between windows, the end of the last one played; before the first, its start.
+ */
+export function positionMs(
   windows: ScheduledWindow[],
   timeS: number,
 ): number | null {
-  const playing = windows.find((w) => timeS >= w.startS && timeS < w.endS);
-  return playing?.seq ?? null;
+  let position: number | null = null;
+  for (const w of windows) {
+    if (timeS < w.startS) {
+      position ??= w.encStartMs;
+      break;
+    }
+    position = w.encStartMs + (Math.min(timeS, w.endS) - w.startS) * 1000;
+  }
+  return position;
 }
 
 /**
- * The line to highlight while window `seq` plays: the latest line at or before it, so a silent
- * window keeps the previous line lit, like lyrics between verses.
+ * The line to highlight at encounter time `ms`: the latest line that started by then, so a
+ * pause keeps the previous line lit, like lyrics between verses.
  */
-export function activeLineSeq(
-  lineSeqs: number[],
-  seq: number | null,
+export function activeLineIndex(
+  lines: { startMs: number }[],
+  ms: number,
 ): number | null {
-  if (seq === null) return null;
   let active: number | null = null;
-  for (const lineSeq of lineSeqs) {
-    if (lineSeq <= seq && (active === null || lineSeq > active))
-      active = lineSeq;
+  for (const [i, line] of lines.entries()) {
+    if (line.startMs > ms) break;
+    active = i;
   }
   return active;
 }
@@ -49,8 +97,8 @@ export type PlayerState =
 
 export interface PlayerEvents {
   onState: (state: PlayerState) => void;
-  /** The window now playing, or null when none is. */
-  onSeq: (seq: number | null) => void;
+  /** Encounter time of the playhead, in ms. */
+  onTime: (ms: number) => void;
 }
 
 /** Seconds of audio kept scheduled ahead of the playhead; the rest is fetched as it nears. */
@@ -60,8 +108,9 @@ const PREFETCH = 2;
 const TICK_MS = 100;
 
 /**
- * Plays the stored windows back to back with Web Audio, so there is no gap between them.
- * Audio is fetched with the Bearer header (an `<audio src>` can't send it) and decoded once.
+ * Plays the stored windows back to back with Web Audio, so there is no gap between them, and can
+ * start anywhere inside a window. Audio is fetched with the Bearer header (an `<audio src>` can't
+ * send it) and decoded once.
  */
 export class ContinuousPlayer {
   private context: AudioContext | null = null;
@@ -73,14 +122,20 @@ export class ContinuousPlayer {
   private finishedAtS: number | null = null;
   private timer: number | null = null;
   private state: PlayerState = "idle";
-  private lastSeq: number | null = null;
+  /** The last position heard, so a retry after an error carries on from there. */
+  private lastMs: number | null = null;
 
   constructor(
     private readonly api: Api,
     private readonly encounterId: string,
-    private readonly seqs: number[],
+    private readonly windows: AudioWindowRef[],
     private readonly events: PlayerEvents,
   ) {}
+
+  /** Length of the stop in encounter time: the end of the last window. */
+  get totalMs(): number {
+    return this.windows[this.windows.length - 1]?.endMs ?? 0;
+  }
 
   /** Play, pause or resume. Call from a tap: browsers only start audio after a user gesture. */
   toggle(): void {
@@ -89,28 +144,31 @@ export class ContinuousPlayer {
     } else if (this.state === "paused") {
       this.resume();
     } else {
-      // After an error, carry on where it stopped; otherwise start from the beginning.
       const from =
-        this.state === "error" && this.lastSeq !== null
-          ? this.lastSeq
-          : this.seqs[0];
+        this.state === "error" && this.lastMs !== null
+          ? this.lastMs
+          : this.windows[0]?.startMs;
       if (from !== undefined) this.playFrom(from);
     }
   }
 
-  /** Starts playback at window `seq` (a tap on a line). */
-  playFrom(seq: number): void {
-    const index = this.seqs.indexOf(seq);
-    if (index === -1) return;
+  /** Starts playback at encounter time `ms`, even in the middle of a window. */
+  playFrom(ms: number): void {
+    const index = windowIndexAt(this.windows, ms);
+    const window = this.windows[index];
+    if (window === undefined) return;
     const context = this.ensureContext();
     // Resume inside the tap itself; after an await, iOS may refuse.
     logFailure(context.resume(), "resume audio");
     this.stopSources();
     const generation = ++this.generation;
     this.finishedAtS = null;
+    const offsetMs = Math.max(0, ms - window.startMs);
+    this.lastMs = window.startMs + offsetMs;
+    this.events.onTime(this.lastMs);
     this.setState("loading");
     this.startTicking();
-    this.schedule(generation, index).catch((error: unknown) => {
+    this.schedule(generation, index, offsetMs).catch((error: unknown) => {
       if (generation !== this.generation) return;
       console.error("Playback failed", error);
       this.stopSources();
@@ -144,39 +202,47 @@ export class ContinuousPlayer {
     return this.context;
   }
 
-  /** Queues windows from `index` on, staying LOOKAHEAD_S ahead of the playhead. */
-  private async schedule(generation: number, index: number): Promise<void> {
+  /** Queues windows from `index` on (the first from `offsetMs`), LOOKAHEAD_S ahead of the playhead. */
+  private async schedule(
+    generation: number,
+    index: number,
+    offsetMs: number,
+  ): Promise<void> {
     const context = this.ensureContext();
     let at = context.currentTime + 0.1;
-    for (let i = index; i < this.seqs.length; i++) {
-      const seq = this.seqs[i];
-      if (seq === undefined) break;
+    let offsetS = offsetMs / 1000;
+    for (let i = index; i < this.windows.length; i++) {
+      const window = this.windows[i];
+      if (window === undefined) break;
       // currentTime stands still while paused, so this also waits through a pause.
       while (at - context.currentTime > LOOKAHEAD_S) {
         await delay(250);
         if (generation !== this.generation) return;
       }
-      for (const next of this.seqs.slice(i + 1, i + 1 + PREFETCH)) {
+      for (const next of this.windows.slice(i + 1, i + 1 + PREFETCH)) {
         // Prefetch only; a failure surfaces when that window is scheduled.
-        this.load(next).catch(() => {});
+        this.load(next.seq).catch(() => {});
       }
-      const buffer = await this.load(seq);
+      const buffer = await this.load(window.seq);
       if (generation !== this.generation) return;
-      // A window that was never stored (404) is skipped.
-      if (buffer === null) continue;
+      const skipS = offsetS;
+      offsetS = 0;
+      // A window that was never stored (404), or a start past its end, is skipped.
+      if (buffer === null || skipS >= buffer.duration) continue;
       // A slow fetch let the playhead pass `at`: start right away (a short gap, not an overlap).
       at = Math.max(at, context.currentTime + 0.02);
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(context.destination);
-      source.start(at);
+      source.start(at, skipS);
+      const playedS = buffer.duration - skipS;
       this.scheduled.push({
-        seq,
         startS: at,
-        endS: at + buffer.duration,
+        endS: at + playedS,
+        encStartMs: window.startMs + skipS * 1000,
         source,
       });
-      at += buffer.duration;
+      at += playedS;
       if (this.state === "loading") this.setState("playing");
     }
     this.finishedAtS = at;
@@ -234,10 +300,10 @@ export class ContinuousPlayer {
   private tick(): void {
     if (this.context === null) return;
     const now = this.context.currentTime;
-    const seq = seqAt(this.scheduled, now);
-    if (seq !== this.lastSeq) {
-      this.lastSeq = seq;
-      this.events.onSeq(seq);
+    const position = positionMs(this.scheduled, now);
+    if (position !== null && this.state === "playing") {
+      this.lastMs = position;
+      this.events.onTime(position);
     }
     if (this.finishedAtS !== null && now >= this.finishedAtS) {
       this.stopSources();
