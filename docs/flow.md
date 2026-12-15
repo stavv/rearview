@@ -1,0 +1,177 @@
+# Data flow
+
+The calls between components, in order, one diagram per scenario. Components are described in [architecture.md](architecture.md). Endpoint paths and message names are proposals until the code exists.
+
+## 1. Start a session
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant W as Worker
+    participant D as EncounterSession DO
+    participant U as UserAccount DO
+
+    Note over C: Start tapped
+    C->>C: encounterId = new UUID
+    C->>C: start AudioWorklet into local buffer, Wake Lock, earbud "Stay calm and relaxed. Rearview is listening."
+    C->>W: POST /api/encounters/{id} (Authorization: Bearer Firebase ID token)
+    W->>W: verify ID token with jose (iss, aud, exp, sub); owner = user ID
+    alt token invalid or expired
+        W-->>C: 401
+        C->>C: refresh the ID token with Firebase and retry (still recording locally)
+    else valid
+        W->>D: create(encounterId, owner, started_at) → single-use ticket (~30 s)
+        W->>U: add stop (encounterId)
+        W-->>C: 201 { ticket }
+    end
+    C->>W: GET /api/encounters/{id}/ws?ticket=… (WebSocket upgrade)
+    W->>D: forward upgrade
+    D->>D: check ticket, burn it
+    D-->>C: WebSocket open
+    C->>D: send buffered windows (flow 2)
+```
+
+Start is only shown to a signed-in user. Recording starts before any network call, so Start never waits for the server. The ticket is the only credential in the URL: it is short-lived, single-use and tied to one encounter, so it is harmless in logs. The ID token itself never goes in a URL. v1 assumes the phone has a connection at Start.
+
+## 2. One audio window
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant D as EncounterSession DO
+    participant R as R2
+    participant S as Whisper (Workers AI)
+
+    C->>C: collect PCM, soft cut at quietest point (4–6 s), wrap as WAV
+    C->>C: save window to local buffer (IndexedDB)
+    C->>D: ws: audio { seq, t_start, t_end, wav }
+    Note over D: seq already stored (a resend)? ack again and stop here.
+    D->>D: sha256(wav)
+    D->>R: put encounters/{id}/{seq}.wav
+    D->>D: insert log row (seq, t_start, t_end, r2_key, sha256, text=null, speaker=unattributed)
+    D-->>C: ws: ack { seq }
+    C->>C: delete window from local buffer
+    Note over D,S: Prepend ~0.5 s tail of window seq-1 (overlap only for STT, never stored).<br/>initial_prompt = last sentence of previous window. vad_filter off.
+    D->>S: run(audio, initial_prompt)
+    S-->>D: segments[].words[] { word, start, end }
+    Note over D: Merge: absolute = t_start − overlap + word.start.<br/>Keep words whose midpoint is in [t_start, t_end).
+    D->>D: update log row (overlap_ms, text)
+```
+
+If Whisper fails, the row keeps `text = null`: the audio and its hash are still archived, and the DO sends `degraded { reason: stt_failed }` (see section 4).
+
+## 3. End of a speaking turn
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant D as EncounterSession DO
+    participant K as Corpus
+    participant L as LLM (Workers AI)
+
+    Note over D: Turn ends: ~1 s pause after speech (from word timestamps).<br/>Windows with no speech skip this.
+    opt question needs the law
+        D->>K: lookup(sections for the turn)
+        K-->>D: sections
+    end
+    D->>L: system prompt + recent turns + new turn (+ sections)
+    L-->>D: { speakers per line, coaching: text + citation | none }
+    D->>D: update speaker labels (user / officer / unattributed)
+    alt coaching line
+        D-->>C: ws: coach { text, citation }
+        C->>C: speechSynthesis → earbud, reset heartbeat timer
+    else nothing
+        Note over C,D: no message, user hears nothing
+    end
+```
+
+## 4. Heartbeat and failure alerts
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant D as EncounterSession DO
+
+    loop while the session is open
+        alt ~30 s without coaching and acks arriving
+            C->>C: soft tone or "still listening"
+        else no ack for recent windows, or WebSocket closed
+            C->>C: "I've lost connection. Stay calm, keep your hands visible."
+        else mic stopped (track ended / page suspended)
+            C->>C: "I can't hear anymore. Stay calm, keep your hands visible."
+        end
+    end
+    D-->>C: ws: degraded { reason: quota | llm_timeout | stt_failed }
+    C->>C: speak once: static safe line
+```
+
+The DO keeps logging audio to R2 even when STT or the LLM fails, so the archive stays complete.
+
+## 5. End of encounter
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant D as EncounterSession DO
+    participant F as EncounterSummary Workflow
+    participant L as LLM (Workers AI)
+
+    C->>C: player's Pause button → "Stop playback?" → Stop
+    C->>C: stop AudioWorklet, flush local buffer, release Wake Lock
+    C->>D: ws: end
+    D->>F: create(id: {encounterId}-r1)
+    F->>D: step "load-log": get log
+    D-->>F: rows
+    F->>L: step "summarize": timeline, questions, answers, possible issues (cite timestamps)
+    L-->>F: summary
+    F->>D: step "persist": save summary, mark closed
+    C->>D: GET /api/encounters/{id}/summary
+    D-->>C: summary
+```
+
+Each step is named and idempotent: a retry never writes the summary twice or closes the encounter twice.
+
+## 6. Connection lost, or the client is gone
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant D as EncounterSession DO
+    participant F as EncounterSummary Workflow
+
+    alt WebSocket drops, client still alive
+        C->>C: keep capturing into the local buffer
+        C->>D: get a new single-use ticket, reconnect WebSocket (flow 1)
+        C->>D: resend unacked windows in seq order
+        D-->>C: ack each (duplicates acked, not stored twice), reset alarm to now + 2 min
+    else client gone (phone dead, tab killed)
+        C--)D: best-effort flush on pagehide
+        Note over D: alarm fires: no window for 2 min (config value)
+        D->>D: mark encounter interrupted
+        D->>F: create(id: {encounterId}-r{n}), summary notes it is partial
+    end
+
+    opt client comes back after the timeout
+        C->>D: get a ticket, reconnect, resend unacked windows
+        D->>D: store them (status stays interrupted)
+        D-->>C: ack each
+        D->>F: create(id: {encounterId}-r{n+1}), summary re-run with the late audio
+    end
+```
+
+A WebSocket that closes without a Stop doesn't close the encounter; only the alarm or a confirmed Stop does. Each summary run gets its own Workflow instance ID, `{encounterId}-r{revision}`. Per the Workflows docs, `create()` throws `instance.already_exists` when the ID belongs to an instance still within retention (3 days on Free), whether it finished or not; IDs can be up to 100 characters. The revision is stored in the DO before `create()`, so a retried `create()` for the same revision hits `instance.already_exists`, which the DO treats as "already started". The persist step keeps only the newest revision. Audio captured while offline that never reached the DO is lost only if the phone dies before it reconnects.
+
+## 7. Play back audio for a transcript line
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant W as Worker
+    participant R as R2
+
+    C->>W: GET /api/encounters/{id}/audio/{seq}
+    W->>W: verify ID token; its user ID must own the encounter, else 404
+    W->>R: get encounters/{id}/{seq}.wav
+    R-->>W: wav
+    W-->>C: audio/wav (bucket is never public)
+```

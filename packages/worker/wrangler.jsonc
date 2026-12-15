@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "rearview",
+  "main": "src/index.ts",
+  // Matches the workerd build that wrangler 4.173.1 ships (1.20261208.1).
+  "compatibility_date": "2026-12-08"
+}
