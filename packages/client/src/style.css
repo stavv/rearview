@@ -1,11 +1,11 @@
 :root {
-  --bg: #0f1217;
-  --card: #1a1f27;
-  --divider: #2a313c;
+  --bg: #2b1e2e;
+  --card: #3a2b3d;
+  --divider: #5b4a5e;
   --text: #f3f1ec;
-  --muted: #a7adb8;
+  --muted: #d9cfdb;
   --accent: #f2a541;
-  --on-accent: #0f1217;
+  --on-accent: #2b1e2e;
   --success: #8fe0b0;
   --danger: #ff8a80;
   --radius: 16px;
@@ -472,7 +472,7 @@ button:disabled {
   background:
     radial-gradient(circle at 30% 25%, #f2a54155, transparent 55%),
     radial-gradient(circle at 75% 70%, #5b7fa855, transparent 60%),
-    linear-gradient(160deg, #2a313c, #1a1f27);
+    linear-gradient(160deg, #5b3a5e, #3a2b3d);
 }
 
 .track h1 {
