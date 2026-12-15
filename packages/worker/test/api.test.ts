@@ -1,6 +1,11 @@
 import { env, runInDurableObject } from "cloudflare:test";
-import type { CreateEncounterResponse } from "@rearview/shared";
+import type {
+  CreateEncounterResponse,
+  EncounterSummary,
+  ListStopsResponse,
+} from "@rearview/shared";
 import { describe, expect, it } from "vitest";
+import { audioKey } from "../src/config";
 import { CLOSE_REPLACED } from "../src/encounter-session";
 import { handleRequest } from "../src/router";
 import { signToken, testAuth } from "./fixtures/tokens";
@@ -141,5 +146,120 @@ describe("GET /api/encounters/{id}/ws", () => {
     second.webSocket?.accept();
     expect(await closed).toBe(CLOSE_REPLACED);
     second.webSocket?.close();
+  });
+});
+
+async function get(path: string, uid: string | null): Promise<Response> {
+  const headers = new Headers();
+  if (uid !== null)
+    headers.set("authorization", `Bearer ${await signToken(uid)}`);
+  return handleRequest(
+    new Request(`${ORIGIN}${path}`, { headers }),
+    env,
+    testAuth,
+  );
+}
+
+function summary(encounterId: string): EncounterSummary {
+  return {
+    encounterId,
+    revision: 1,
+    partial: false,
+    timeline: [],
+    written: true,
+    questionsAsked: [],
+    answersGiven: [],
+    possibleIssues: [],
+  };
+}
+
+describe("GET /api/encounters", () => {
+  it("lists only the user's own stops, with live status", async () => {
+    const uid = `user-${crypto.randomUUID()}`;
+    const first = newId();
+    const second = newId();
+    await ticketFor(first, uid);
+    await ticketFor(second, uid);
+    await ticketFor(second, uid);
+    await ticketFor(newId(), "someone-else");
+    await env.ENCOUNTER_SESSION.getByName(first).saveSummary(summary(first));
+
+    const response = await get("/api/encounters", uid);
+    expect(response.status).toBe(200);
+    const body: ListStopsResponse = await response.json();
+    expect(body.stops).toHaveLength(2);
+    const byId = new Map(body.stops.map((stop) => [stop.encounterId, stop]));
+    expect(byId.get(first)).toMatchObject({
+      status: "open",
+      summaryReady: true,
+    });
+    expect(byId.get(second)).toMatchObject({
+      status: "open",
+      summaryReady: false,
+    });
+    expect(Date.parse(byId.get(first)?.startedAt ?? "")).not.toBeNaN();
+  });
+
+  it("orders stops newest first", async () => {
+    const account = env.USER_ACCOUNT.getByName(`user-${crypto.randomUUID()}`);
+    await account.addStop("older", 1000);
+    await account.addStop("newer", 2000);
+    await account.addStop("older", 3000);
+    expect(await account.stopIds()).toEqual(["newer", "older"]);
+  });
+
+  it("requires a token", async () => {
+    expect((await get("/api/encounters", null)).status).toBe(401);
+  });
+});
+
+describe("GET /api/encounters/{id}/summary", () => {
+  it("is 404 until ready, then returned to the owner only", async () => {
+    const id = newId();
+    await ticketFor(id, "alice");
+    expect((await get(`/api/encounters/${id}/summary`, "alice")).status).toBe(
+      404,
+    );
+    await env.ENCOUNTER_SESSION.getByName(id).saveSummary(summary(id));
+    const response = await get(`/api/encounters/${id}/summary`, "alice");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(summary(id));
+    expect((await get(`/api/encounters/${id}/summary`, "mallory")).status).toBe(
+      404,
+    );
+  });
+});
+
+describe("GET /api/encounters/{id}/audio/{seq}", () => {
+  it("streams the stored window to the owner only", async () => {
+    const id = newId();
+    await ticketFor(id, "alice");
+    await env.AUDIO.put(audioKey(id, 3), new Uint8Array([1, 2, 3]));
+    const response = await get(`/api/encounters/${id}/audio/3`, "alice");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("audio/wav");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect((await get(`/api/encounters/${id}/audio/3`, "mallory")).status).toBe(
+      404,
+    );
+    expect((await get(`/api/encounters/${id}/audio/4`, "alice")).status).toBe(
+      404,
+    );
+    expect(
+      (await get(`/api/encounters/${newId()}/audio/3`, "alice")).status,
+    ).toBe(404);
+  });
+
+  it("rejects a non-numeric seq and the wrong method", async () => {
+    const id = newId();
+    expect((await get(`/api/encounters/${id}/audio/x`, "alice")).status).toBe(
+      404,
+    );
+    const post = new Request(`${ORIGIN}/api/encounters/${id}/summary`, {
+      method: "POST",
+    });
+    expect((await handleRequest(post, env, testAuth)).status).toBe(405);
   });
 });

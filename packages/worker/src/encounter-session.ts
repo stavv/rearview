@@ -7,6 +7,7 @@ import {
   type EncounterSummary,
   parseClientTextMessage,
   type ServerMessage,
+  type StopListItem,
   TICKET_PARAM,
 } from "@rearview/shared";
 import {
@@ -341,6 +342,28 @@ export class EncounterSession extends DurableObject<Env> {
       summary.revision,
       JSON.stringify(summary),
     );
+  }
+
+  /** True when `uid` owns this encounter. False for an encounter that doesn't exist. */
+  ownedBy(uid: string): boolean {
+    return this.encounterRow()?.owner === uid;
+  }
+
+  /** The Stops screen row, for the owner only. */
+  stopFor(uid: string): StopListItem | null {
+    const encounter = this.encounterRow();
+    if (encounter === null || encounter.owner !== uid) return null;
+    return {
+      encounterId: encounter.encounter_id,
+      startedAt: encounter.started_at,
+      status: toStatus(encounter.status),
+      summaryReady: this.getSummary() !== null,
+    };
+  }
+
+  /** The newest summary, for the owner only; null when not theirs or not ready. */
+  summaryFor(uid: string): EncounterSummary | null {
+    return this.ownedBy(uid) ? this.getSummary() : null;
   }
 
   /** The newest stored summary, or null while none is ready. */
