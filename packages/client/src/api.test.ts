@@ -1,0 +1,87 @@
+import { TICKET_PARAM } from "@rearview/shared";
+import { describe, expect, it } from "vitest";
+import { ApiError, createApi, type FetchLike, socketUrl } from "./api";
+
+interface Call {
+  path: string;
+  auth: string | null;
+  method: string | undefined;
+}
+
+function fakeFetch(responses: Response[]): { fetch: FetchLike; calls: Call[] } {
+  const calls: Call[] = [];
+  return {
+    calls,
+    fetch: async (path, init) => {
+      calls.push({
+        path,
+        auth: new Headers(init.headers).get("Authorization"),
+        method: init.method,
+      });
+      const next = responses.shift();
+      if (!next) throw new Error("no more responses");
+      return next;
+    },
+  };
+}
+
+const tokens = async (forceRefresh: boolean) =>
+  forceRefresh ? "fresh" : "cached";
+
+describe("createApi", () => {
+  it("sends the Bearer token and parses the ticket", async () => {
+    const { fetch, calls } = fakeFetch([
+      Response.json({ ticket: "t1" }, { status: 201 }),
+    ]);
+    const api = createApi(tokens, fetch);
+    await expect(api.createEncounter("e1")).resolves.toEqual({ ticket: "t1" });
+    expect(calls).toEqual([
+      { path: "/api/encounters/e1", auth: "Bearer cached", method: "POST" },
+    ]);
+  });
+
+  it("refreshes the token once on 401 and retries", async () => {
+    const { fetch, calls } = fakeFetch([
+      new Response(null, { status: 401 }),
+      Response.json({ stops: [] }),
+    ]);
+    await expect(createApi(tokens, fetch).listStops()).resolves.toEqual({
+      stops: [],
+    });
+    expect(calls.map((c) => c.auth)).toEqual(["Bearer cached", "Bearer fresh"]);
+  });
+
+  it("gives up after a second 401", async () => {
+    const { fetch, calls } = fakeFetch([
+      new Response(null, { status: 401 }),
+      new Response(null, { status: 401 }),
+    ]);
+    await expect(createApi(tokens, fetch).listStops()).rejects.toEqual(
+      new ApiError(401, "HTTP 401"),
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it("treats a 404 summary as not ready", async () => {
+    const { fetch } = fakeFetch([new Response("nope", { status: 404 })]);
+    await expect(createApi(tokens, fetch).getSummary("e1")).resolves.toBeNull();
+  });
+
+  it("rejects a malformed body", async () => {
+    const { fetch } = fakeFetch([Response.json({ stops: "many" })]);
+    await expect(createApi(tokens, fetch).listStops()).rejects.toBeInstanceOf(
+      ApiError,
+    );
+  });
+});
+
+describe("socketUrl", () => {
+  it("uses wss on https and carries only the ticket", () => {
+    expect(
+      socketUrl("e1", "a b", TICKET_PARAM, "https://rearview.example/#/"),
+    ).toBe("wss://rearview.example/api/encounters/e1/ws?ticket=a+b");
+    expect(socketUrl("e1", "t", TICKET_PARAM, "http://localhost:5173/")).toBe(
+      "ws://localhost:5173/api/encounters/e1/ws?ticket=t",
+    );
+  });
+});
