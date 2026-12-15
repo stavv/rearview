@@ -3,5 +3,41 @@
   "name": "rearview",
   "main": "src/index.ts",
   // Matches the workerd build that wrangler 4.173.1 ships (1.20261208.1).
-  "compatibility_date": "2026-12-08"
+  "compatibility_date": "2026-12-08",
+
+  "durable_objects": {
+    "bindings": [
+      // One per encounter: live WebSocket, incident log, single writer.
+      { "name": "ENCOUNTER_SESSION", "class_name": "EncounterSession" },
+      // One per user ID: the list of the user's stops.
+      { "name": "USER_ACCOUNT", "class_name": "UserAccount" }
+    ]
+  },
+  "migrations": [
+    // SQLite-backed: the only kind the Free plan supports.
+    { "tag": "v1", "new_sqlite_classes": ["EncounterSession", "UserAccount"] }
+  ],
+
+  "workflows": [
+    {
+      "name": "encounter-summary",
+      "binding": "ENCOUNTER_SUMMARY",
+      "class_name": "EncounterSummary"
+    }
+  ],
+
+  // Audio archive: encounters/{id}/{seq}.wav. Private; read only through the Worker.
+  "r2_buckets": [{ "binding": "AUDIO", "bucket_name": "rearview-audio" }],
+
+  "ai": { "binding": "AI" },
+
+  "vars": {
+    "STT_MODEL": "@cf/openai/whisper-large-v3-turbo",
+    // Dev model; the demo uses @cf/meta/llama-3.3-70b-instruct-fp8-fast.
+    "LLM_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    // No window for this long → the encounter is closed as `interrupted`.
+    "INTERRUPT_TIMEOUT_MS": "120000",
+    // Firebase project whose ID tokens the Worker accepts. Not a secret. Empty until the project exists.
+    "FIREBASE_PROJECT_ID": ""
+  }
 }

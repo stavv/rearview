@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@rearview/shared": "*",
     "firebase": "^13.5.1"
   },
   "devDependencies": {
