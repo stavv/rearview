@@ -1,6 +1,3 @@
-import { LINES } from "../alerts";
-import { h, header, ICONS, icon, type Screen } from "../dom";
-import { routes } from "../router";
 import {
   cancelSpeech,
   englishVoices,
@@ -12,7 +9,10 @@ import {
   selectVoice,
   speak,
   speechSupported,
-} from "../speech";
+} from "../audio/speech";
+import { LINES } from "../recording/alerts";
+import { routes } from "../router";
+import { h, header, ICONS, icon, type Screen } from "../ui/dom";
 
 export function voiceScreen(): Screen {
   const list = h("div", {

@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { loadCorpus } from "../../src/corpus/load";
+import { retrieve } from "../../src/corpus/retrieve";
+
+const corpus = loadCorpus();
+
+function idsFor(turnText: string): string[] {
+  return retrieve(corpus, turnText).map((section) => section.id);
+}
+
+describe("us-ny-nyc corpus content", () => {
+  it("loads with unique ids and a sensible size", () => {
+    expect(corpus.jurisdiction).toBe("us-ny-nyc");
+    const ids = corpus.sections.map((section) => section.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(15);
+    expect(ids.length).toBeLessThanOrEqual(25);
+  });
+
+  it("covers every level", () => {
+    const levels = new Set(corpus.sections.map((section) => section.level));
+    expect([...levels].sort()).toEqual(["city", "federal", "state"]);
+  });
+
+  it.each([
+    ["Can I search your car?", "consent-search"],
+    ["Mind if I take a look inside?", "consent-search"],
+    ["Step out of the vehicle, please.", "order-driver-out"],
+    ["License and registration.", "show-license"],
+    ["License and registration.", "show-registration"],
+    ["Do you have proof of insurance?", "show-insurance"],
+    ["Officer, am I free to go?", "free-to-go"],
+    ["We're going to wait here for the K-9 unit.", "stop-length"],
+    ["Turn around, I'm going to pat you down.", "frisk"],
+    ["Any weapons in the car?", "weapons-question-ny"],
+    ["I smell weed in the car.", "cannabis-odor"],
+    ["Have you been drinking tonight?", "breath-screening-test"],
+    ["Put the phone down and stop recording.", "record-police-ny"],
+    ["Can I get your badge number?", "officer-id-nyc"],
+    ["Where are you headed tonight?", "right-to-stay-silent"],
+  ])("%s -> %s", (turnText, expectedId) => {
+    expect(idsFor(turnText)).toContain(expectedId);
+  });
+
+  it("ranks the most specific section first for common lines", () => {
+    expect(idsFor("Can I search your car?")[0]).toBe("consent-search");
+    expect(idsFor("Step out of the vehicle.")[0]).toBe("order-driver-out");
+    expect(idsFor("Am I free to go?")[0]).toBe("free-to-go");
+  });
+
+  it("finds nothing for small talk", () => {
+    expect(idsFor("Have a good night.")).toEqual([]);
+  });
+});

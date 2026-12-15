@@ -1,4 +1,4 @@
-import { formatClock, h, ICONS, icon, type Screen } from "../dom";
+import { formatClock, h, ICONS, icon, type Screen } from "../ui/dom";
 
 /*
  * Looks like a music player, so the screen draws no attention. Only Pause works: it is the

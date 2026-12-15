@@ -1,7 +1,7 @@
-import { disclaimer, h, ICONS, icon, type Screen } from "../dom";
 import { JURISDICTION } from "../jurisdiction";
 import { routes } from "../router";
 import { isStandalone } from "../standalone";
+import { disclaimer, h, ICONS, icon, type Screen } from "../ui/dom";
 
 export interface HomeProps {
   /** Starts a stop. Resolves to an error message, or null once recording. */

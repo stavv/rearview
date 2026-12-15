@@ -6,7 +6,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 
 - The user signs in with Google and adds Rearview to the Home Screen.
 - The Home screen has one large **Start** button, a menu (Stops, Account) and a status line: "Mic ready · New York City · Traffic stops".
-- In **Account** they can see their Google account, the jurisdiction and Home Screen status, open **Coaching voice** to pick the voice and speed Rearview speaks with (and play a sample in the earbud), sign out, or delete the account and all stops.
+- In **Account** they can see their Google account, the jurisdiction and Home Screen status, open **Coaching voice** to pick the voice and speed Rearview speaks with (and play a sample in the earbud), sign out, or delete the account and all stops (after a confirmation, and Google asks them to sign in once more).
 
 ## Before the stop
 
@@ -35,7 +35,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
    - **Log:** the conversation, line by line, with who spoke and when, and Rearview's own coaching lines in place. It plays like a music player, and the line being heard is highlighted.
    - **Overview:** what was asked, what was answered, and possible issues, in time order. Tapping one plays the Log from that moment.
 3. Lines where Rearview couldn't tell who spoke are marked `unattributed`, never guessed.
-4. Later, the user opens **Stops** from the menu to see all their past stops ("Summary ready" or "Interrupted") and go through each summary.
+4. Later, the user opens **Stops** from the menu to see all their past stops ("Summary ready" or "Interrupted") and go through each summary. Each stop has a menu (⋮) with **Delete stop**, which asks first and then deletes its audio, log and overview for good. **Share** is in the same menu but not built yet.
 
 ## Out of scope for v1
 

@@ -5,7 +5,7 @@ import {
   type JWTPayload,
   SignJWT,
 } from "jose";
-import type { AuthConfig } from "../../src/auth";
+import type { AuthConfig } from "../../src/http/auth/verify-token";
 
 export const PROJECT_ID = "rearview-test";
 const KID = "test-kid";

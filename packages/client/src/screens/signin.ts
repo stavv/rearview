@@ -1,6 +1,6 @@
 import { FirebaseError } from "firebase/app";
-import { disclaimer, h, type Screen } from "../dom";
 import { JURISDICTION } from "../jurisdiction";
+import { disclaimer, h, type Screen } from "../ui/dom";
 
 /** Closing the popup is the user's choice, not an error to show. */
 const SILENT_CODES = new Set([

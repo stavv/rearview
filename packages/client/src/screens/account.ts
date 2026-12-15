@@ -1,16 +1,23 @@
 import type { User } from "firebase/auth";
-import { h, header, ICONS, icon, type Screen } from "../dom";
+import { onVoicesChanged, selectedVoice } from "../audio/speech";
 import { JURISDICTION } from "../jurisdiction";
 import { routes } from "../router";
-import { onVoicesChanged, selectedVoice } from "../speech";
 import { isStandalone } from "../standalone";
+import { confirmDialog } from "../ui/confirm";
+import { h, header, ICONS, icon, type Screen } from "../ui/dom";
 
 export interface AccountProps {
   user: User;
   onSignOut(): Promise<void>;
+  /** Rejects with the message to show. */
+  onDeleteAccount(): Promise<void>;
 }
 
-export function accountScreen({ user, onSignOut }: AccountProps): Screen {
+export function accountScreen({
+  user,
+  onSignOut,
+  onDeleteAccount,
+}: AccountProps): Screen {
   const voiceName = h("span", { class: "muted" });
   const showVoice = () => {
     voiceName.textContent = selectedVoice()?.name ?? "Device voice";
@@ -33,6 +40,19 @@ export function accountScreen({ user, onSignOut }: AccountProps): Screen {
       signOut.disabled = false;
     });
   });
+
+  const confirm = confirmDialog({
+    title: "Delete your account?",
+    text: "All your stops, with their audio, logs and overviews, will be deleted for good. Google asks you to sign in once more to confirm. This can't be undone.",
+    confirmLabel: "Delete",
+    onConfirm: onDeleteAccount,
+  });
+  const deleteAccount = h(
+    "button",
+    { class: "danger plain wide", type: "button" },
+    "Delete account and all stops",
+  );
+  deleteAccount.addEventListener("click", () => confirm.open());
 
   return {
     el: h(
@@ -57,18 +77,8 @@ export function accountScreen({ user, onSignOut }: AccountProps): Screen {
         { class: "muted small" },
         `Rules for ${JURISDICTION.scenario.toLowerCase()} from ${JURISDICTION.levels}.`,
       ),
-      signOut,
-      error,
-      h(
-        "div",
-        { class: "stack" },
-        h(
-          "button",
-          { class: "danger wide", type: "button", disabled: true },
-          "Delete account",
-        ),
-        h("p", { class: "muted small center-text" }, "Coming soon"),
-      ),
+      h("div", { class: "stack-lg screen-end" }, signOut, error, deleteAccount),
+      confirm.el,
     ),
     dispose: unsubscribe,
   };

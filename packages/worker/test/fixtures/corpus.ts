@@ -1,4 +1,4 @@
-import type { Corpus } from "../../src/corpus";
+import type { Corpus } from "../../src/corpus/types";
 
 /** Made-up sections for tests only. Not legal content. */
 export const TEST_CORPUS: Corpus = {

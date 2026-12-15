@@ -65,9 +65,12 @@ export type ServerMessage =
 export const apiPaths = {
   /** GET: the user's stops (ListStopsResponse). */
   encounters: (): string => "/api/encounters",
+  /** DELETE: delete every stop of the user and the list (204). Firebase deletes the account. */
+  account: (): string => "/api/account",
   /**
    * POST: create the encounter, or get a fresh ticket for one the user already owns
    * (used on every reconnect). Answers CreateEncounterResponse.
+   * DELETE: delete the stop, its audio and summary for good (204; 409 while still recording).
    */
   encounter: (encounterId: string): string => `/api/encounters/${encounterId}`,
   /** GET with `?ticket=`: WebSocket upgrade. */

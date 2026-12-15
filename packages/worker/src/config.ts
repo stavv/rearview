@@ -9,9 +9,14 @@ export function interruptTimeoutMs(env: Env): number {
   return value;
 }
 
+/** R2 prefix of all audio of one encounter. */
+export function audioPrefix(encounterId: string): string {
+  return `encounters/${encounterId}/`;
+}
+
 /** R2 key of one stored audio window. */
 export function audioKey(encounterId: string, seq: number): string {
-  return `encounters/${encounterId}/${seq}.wav`;
+  return `${audioPrefix(encounterId)}${seq}.wav`;
 }
 
 /** Workflow instance ID of one summary revision. */

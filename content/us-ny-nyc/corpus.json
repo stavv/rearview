@@ -1,4 +1,426 @@
 {
   "jurisdiction": "us-ny-nyc",
-  "sections": []
+  "sections": [
+    {
+      "id": "show-license",
+      "level": "state",
+      "source": "NY VTL § 507(2)",
+      "title": "Showing your driver's license",
+      "tags": [
+        "license",
+        "driver's license",
+        "drivers license",
+        "license and registration",
+        "id",
+        "identification",
+        "documents",
+        "papers"
+      ],
+      "text": "If you are driving and a police officer asks for your license, not showing a valid license is treated as evidence that you are not licensed. Reach for it slowly and tell the officer where it is first."
+    },
+    {
+      "id": "show-registration",
+      "level": "state",
+      "source": "NY VTL § 401(4)",
+      "title": "Showing the car's registration",
+      "tags": [
+        "registration",
+        "registration card",
+        "license and registration",
+        "car papers",
+        "documents",
+        "papers",
+        "whose car"
+      ],
+      "text": "A police officer may ask the driver to show the car's registration certificate. Tell the officer where it is before you reach for it."
+    },
+    {
+      "id": "show-insurance",
+      "level": "state",
+      "source": "NY VTL § 319(3)",
+      "title": "Showing proof of insurance",
+      "tags": [
+        "insurance",
+        "insurance card",
+        "proof of insurance",
+        "documents",
+        "papers"
+      ],
+      "text": "A police officer may ask the driver to show the car's insurance ID card. Not showing it is treated as evidence that the car is driven without the required insurance."
+    },
+    {
+      "id": "reason-for-stop",
+      "level": "federal",
+      "source": "Delaware v. Prouse, 440 U.S. 648 (1979)",
+      "title": "Police need a reason to stop one car",
+      "tags": [
+        "why did you stop me",
+        "why did you pull me over",
+        "why am i being stopped",
+        "why am i stopped",
+        "pulled over",
+        "pull over",
+        "random stop",
+        "routine check",
+        "license check"
+      ],
+      "text": "To stop one car, police need at least a reasonable suspicion of a violation, such as a traffic or license problem. They may not stop a car at random only to check license and registration; checkpoints that stop cars by a set plan are a separate question."
+    },
+    {
+      "id": "pretext-stop",
+      "level": "federal",
+      "source": "Whren v. United States, 517 U.S. 806 (1996)",
+      "title": "A small violation is enough for a stop",
+      "tags": [
+        "pretext",
+        "real reason",
+        "just an excuse",
+        "taillight",
+        "tail light",
+        "broken light",
+        "failed to signal",
+        "didn't signal",
+        "minor violation"
+      ],
+      "text": "If an officer has probable cause that you broke any traffic law, even a small one, the stop is lawful, even if the officer really wants to look into something else. If you think the stop was unfair, a lawyer can review it later."
+    },
+    {
+      "id": "pretext-stop-ny",
+      "level": "state",
+      "source": "People v. Robinson, 97 N.Y.2d 341 (2001)",
+      "title": "New York follows the same rule on pretext stops",
+      "tags": [
+        "pretext",
+        "real reason",
+        "just an excuse",
+        "taillight",
+        "tail light"
+      ],
+      "text": "New York's highest court follows the federal rule: a car stop is lawful under the state constitution when the officer has probable cause of a traffic violation, whatever the officer's main motive was. A lawyer can review a stop you think was unfair."
+    },
+    {
+      "id": "order-driver-out",
+      "level": "federal",
+      "source": "Pennsylvania v. Mimms, 434 U.S. 106 (1977)",
+      "title": "The officer may order the driver out",
+      "tags": [
+        "step out",
+        "get out",
+        "out of the car",
+        "out of the vehicle",
+        "exit the vehicle",
+        "exit the car",
+        "step outside"
+      ],
+      "text": "During a lawful traffic stop, the officer may order the driver to get out of the car. Getting out does not by itself allow a frisk. Move slowly and keep your hands where the officer can see them."
+    },
+    {
+      "id": "order-passengers-out",
+      "level": "federal",
+      "source": "Maryland v. Wilson, 519 U.S. 408 (1997)",
+      "title": "The officer may order passengers out",
+      "tags": [
+        "passenger",
+        "passengers",
+        "everybody out",
+        "everyone out",
+        "all of you out",
+        "passenger out"
+      ],
+      "text": "During a traffic stop, the officer may also order passengers to get out of the car. Move slowly and keep your hands visible."
+    },
+    {
+      "id": "passenger-seized",
+      "level": "federal",
+      "source": "Brendlin v. California, 551 U.S. 249 (2007)",
+      "title": "Passengers are stopped too",
+      "tags": [
+        "passenger",
+        "just a passenger",
+        "i'm not driving",
+        "not the driver",
+        "i wasn't driving"
+      ],
+      "text": "When police stop a car, the passengers are seized too, not only the driver. A passenger can later challenge, through a lawyer, whether the stop was lawful."
+    },
+    {
+      "id": "right-to-stay-silent",
+      "level": "federal",
+      "source": "Berkemer v. McCarty, 468 U.S. 420 (1984)",
+      "title": "You don't have to answer questions",
+      "tags": [
+        "where are you going",
+        "where are you coming from",
+        "where are you headed",
+        "where you headed",
+        "what are you doing",
+        "do you know why i stopped you",
+        "do i have to answer",
+        "stay silent",
+        "remain silent",
+        "questions",
+        "miranda"
+      ],
+      "text": "During a traffic stop the officer may ask questions, but you are not obliged to answer them; you can calmly say you prefer not to answer. Police don't have to read Miranda warnings at a routine roadside stop, only once you are in custody, as in an arrest."
+    },
+    {
+      "id": "stop-length",
+      "level": "federal",
+      "source": "Rodriguez v. United States, 575 U.S. 348 (2015)",
+      "title": "The stop can't be stretched for a dog sniff",
+      "tags": [
+        "dog",
+        "drug dog",
+        "k9",
+        "k 9",
+        "sniff",
+        "wait here",
+        "how long",
+        "taking so long",
+        "hold you here",
+        "waiting"
+      ],
+      "text": "A traffic stop may last only as long as its tasks need: checking license, warrants, registration and insurance, and writing the ticket. Police may not make it longer to wait for a drug dog or do other unrelated checks unless they have reasonable suspicion of a crime."
+    },
+    {
+      "id": "free-to-go",
+      "level": "federal",
+      "source": "Arizona v. Johnson, 555 U.S. 323 (2009)",
+      "title": "When the stop ends",
+      "tags": [
+        "free to go",
+        "free to leave",
+        "can i go",
+        "can i leave",
+        "am i being detained",
+        "detained",
+        "you can go",
+        "you're free"
+      ],
+      "text": "A traffic stop normally lasts until the police no longer need to control the scene and tell the driver and passengers they are free to leave. You can calmly ask, \"Officer, am I free to go?\""
+    },
+    {
+      "id": "frisk",
+      "level": "federal",
+      "source": "Arizona v. Johnson, 555 U.S. 323 (2009)",
+      "title": "Pat-downs need suspicion of a weapon",
+      "tags": [
+        "pat down",
+        "pat you down",
+        "frisk",
+        "hands on the car",
+        "hands on the hood",
+        "check you for weapons",
+        "turn around"
+      ],
+      "text": "An officer may pat down a driver or passenger for weapons only if the officer reasonably suspects that person is armed and dangerous. Keep your hands visible and don't resist; a lawyer can challenge the pat-down later."
+    },
+    {
+      "id": "weapon-search-in-car",
+      "level": "federal",
+      "source": "Michigan v. Long, 463 U.S. 1032 (1983)",
+      "title": "Looking in the car for weapons",
+      "tags": [
+        "weapon in the car",
+        "check the car for weapons",
+        "glove box",
+        "glove compartment",
+        "under the seat",
+        "reaching",
+        "what are you reaching for"
+      ],
+      "text": "An officer may search the parts of the car's passenger area where a weapon could be hidden only if specific facts make the officer reasonably believe someone is dangerous and could get a weapon from the car. Don't reach for anything without telling the officer first."
+    },
+    {
+      "id": "weapons-question-ny",
+      "level": "state",
+      "source": "People v. Garcia, 20 N.Y.3d 317 (2012)",
+      "title": "Asking about weapons needs founded suspicion",
+      "tags": [
+        "any weapons",
+        "weapons in the car",
+        "do you have a gun",
+        "any guns",
+        "gun in the car",
+        "anything i should know about",
+        "anything sharp"
+      ],
+      "text": "In New York, an officer who asks people in a stopped car whether they have a weapon must have a founded suspicion that crime is afoot. Stay calm and keep your hands visible; a lawyer can raise this later."
+    },
+    {
+      "id": "consent-search",
+      "level": "federal",
+      "source": "Schneckloth v. Bustamonte, 412 U.S. 218 (1973)",
+      "title": "Searching the car with your consent",
+      "tags": [
+        "can i search",
+        "mind if i search",
+        "mind if i look",
+        "search your car",
+        "search the car",
+        "search the vehicle",
+        "look inside",
+        "take a look",
+        "consent",
+        "pop the trunk",
+        "open the trunk",
+        "trunk"
+      ],
+      "text": "If police ask to search your car, they are asking for your consent, and consent must be voluntary; police don't have to tell you that you can say no. You can calmly say, \"I do not consent to searches.\" Don't physically resist if they search anyway; a lawyer can challenge it later."
+    },
+    {
+      "id": "consent-search-nyc",
+      "level": "city",
+      "source": "NYC Admin. Code § 14-173 (Right to Know Act, Local Law 56 of 2018)",
+      "title": "NYPD must explain you can refuse a consent search",
+      "tags": [
+        "can i search",
+        "search your car",
+        "consent",
+        "permission",
+        "do you mind",
+        "can i look",
+        "say no",
+        "refuse a search"
+      ],
+      "text": "When an NYPD officer asks to search you or your car based only on your consent, with no warrant, probable cause or other legal basis, NYC law says the officer should explain in plain words that the search won't happen if you say no, and should not search without consent. Say \"I do not consent\" calmly and don't physically resist."
+    },
+    {
+      "id": "probable-cause-search",
+      "level": "federal",
+      "source": "Carroll v. United States, 267 U.S. 132 (1925)",
+      "title": "Car searches with probable cause",
+      "tags": [
+        "probable cause",
+        "going to search",
+        "we're searching",
+        "i'm searching",
+        "search the car anyway",
+        "plain view",
+        "i saw something",
+        "warrant"
+      ],
+      "text": "Police may search a car without a warrant if they have probable cause to believe it holds something that can lawfully be seized, such as contraband. Don't physically resist; you can calmly say \"I do not consent to this search,\" and a lawyer can challenge it later."
+    },
+    {
+      "id": "cannabis-odor",
+      "level": "state",
+      "source": "NY Penal Law § 222.05(3)-(4)",
+      "title": "The smell of cannabis is not enough",
+      "tags": [
+        "weed",
+        "marijuana",
+        "cannabis",
+        "smell weed",
+        "smell of weed",
+        "smell of marijuana",
+        "smell marijuana",
+        "smells like weed",
+        "smoking",
+        "pot"
+      ],
+      "text": "In New York, the smell of cannabis or burnt cannabis, by itself, can't be the legal reason to believe a crime happened, so it can't by itself justify a search. In a drugged-driving investigation the smell of burnt cannabis may be used, but it can't justify searching parts of the car the driver can't easily reach."
+    },
+    {
+      "id": "search-after-arrest",
+      "level": "federal",
+      "source": "Arizona v. Gant, 556 U.S. 332 (2009)",
+      "title": "Searching the car after an arrest",
+      "tags": [
+        "under arrest",
+        "you're under arrest",
+        "arrested",
+        "arrest",
+        "handcuffs",
+        "cuffs"
+      ],
+      "text": "Because of an arrest, police may search the car only if the arrested person could reach into it at the time of the search, or if it is reasonable to believe the car holds evidence of the crime of the arrest. Other rules, like probable cause, can also allow a search; don't resist, and a lawyer can challenge it later."
+    },
+    {
+      "id": "breath-screening-test",
+      "level": "state",
+      "source": "NY VTL § 1194(1)(b)",
+      "title": "Roadside breath test",
+      "tags": [
+        "breath test",
+        "breathalyzer",
+        "blow",
+        "blow into",
+        "been drinking",
+        "have you been drinking",
+        "anything to drink",
+        "alcohol",
+        "pbt"
+      ],
+      "text": "If your car was in a crash, or was driven in breach of a traffic law, New York law says the driver must take a breath test at a police officer's request. If it shows alcohol, the officer may ask for a chemical test."
+    },
+    {
+      "id": "chemical-test-refusal",
+      "level": "state",
+      "source": "NY VTL § 1194(2)",
+      "title": "Refusing a chemical test after a DWI arrest",
+      "tags": [
+        "chemical test",
+        "blood test",
+        "refuse the test",
+        "dwi",
+        "dui",
+        "drunk",
+        "intoxicated",
+        "impaired"
+      ],
+      "text": "New York drivers are treated as having agreed to a chemical test (breath, blood, urine or saliva) after an arrest for drunk or drugged driving. If you refuse after a clear warning, your license is suspended at your first court date and can then be revoked for at least one year, with a civil penalty of at least $500, and the refusal can be used as evidence."
+    },
+    {
+      "id": "record-police-ny",
+      "level": "state",
+      "source": "NY Civil Rights Law § 79-p",
+      "title": "Right to record police",
+      "tags": [
+        "recording",
+        "record",
+        "filming",
+        "camera",
+        "video",
+        "stop recording",
+        "turn that off",
+        "put the phone down",
+        "phone"
+      ],
+      "text": "In New York, a person who is not under arrest or in custody has the right to record police activity and keep the recording and the device. This does not allow physically interfering with the police."
+    },
+    {
+      "id": "record-police-nyc",
+      "level": "city",
+      "source": "NYC Admin. Code § 14-189 (Local Law 67 of 2020)",
+      "title": "NYC right to record the NYPD",
+      "tags": [
+        "recording",
+        "record",
+        "filming",
+        "stop recording",
+        "turn that off",
+        "put the phone down"
+      ],
+      "text": "NYC law lets you record NYPD activity and keep the recording and your device. It does not allow physically interfering with police, and it does not stop a seizure of the device that other law allows."
+    },
+    {
+      "id": "officer-id-nyc",
+      "level": "city",
+      "source": "NYC Admin. Code § 14-174 (Right to Know Act, Local Law 54 of 2018)",
+      "title": "NYPD officers must identify themselves",
+      "tags": [
+        "badge",
+        "badge number",
+        "shield",
+        "shield number",
+        "business card",
+        "your card",
+        "precinct",
+        "who are you",
+        "name and badge"
+      ],
+      "text": "If an NYPD officer frisks you, searches you or your car, or stops you at a checkpoint, the officer must give their name, rank and command, explain the reason, and offer a business card at the end if there is no arrest or summons."
+    }
+  ]
 }

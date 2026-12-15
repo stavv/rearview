@@ -1,9 +1,9 @@
 import "./style.css";
+import { AuthService } from "./api/auth";
 import { App } from "./app";
-import { AuthService } from "./auth";
 import { readConfig } from "./config";
 import { messageScreen } from "./screens/signin";
-import { LocalBuffer } from "./store";
+import { IndexedDbBuffer, type LocalBuffer } from "./sync/store";
 
 async function boot(root: HTMLElement): Promise<void> {
   const config = readConfig();
@@ -20,7 +20,7 @@ async function boot(root: HTMLElement): Promise<void> {
   registerServiceWorker();
   let buffer: LocalBuffer | null = null;
   try {
-    buffer = await LocalBuffer.open();
+    buffer = await IndexedDbBuffer.open();
   } catch (error) {
     console.error("IndexedDB unavailable", error);
   }

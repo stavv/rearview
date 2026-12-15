@@ -83,6 +83,7 @@ Not drawn, to keep the diagram readable: the background job reads the log from t
 - Detects the end of a speaking turn (~1 s pause after speech) and calls the LLM once per turn.
 - Sends coaching lines and per-window acks to the client.
 - Starts the background job when the encounter ends.
+- **Deletes the stop** when its owner asks (not while it is `open`): it refuses new windows, waits for uploads already in progress, then deletes every R2 object under `encounters/{id}/` (listed page by page), then the alarm, then all its storage. It keeps only a small "deleted" marker, so the ID can't be created again by a phone that resends old audio. A summary job still running after that finds no log and saves nothing.
 
 *v1:* the `EncounterSession` Durable Object with its SQLite database and WebSocket.
 
@@ -141,6 +142,8 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 - **PWA:** setup asks the user to add Rearview to the Home Screen. On iPhone this keeps Safari from wiping the session and stored data.
 - **Edge / API:** verifies the Firebase ID token (a JWT) against Google's public keys with `jose`, checking `iss` (`https://securetoken.google.com/<projectId>`), `aud` (the project ID), `exp` and `sub`. The project ID is a config value, not a secret. The token's user ID owns each stop.
 - **User account:** one Durable Object per user ID holds the user's list of stops ("Stops"). Signing in on a new phone brings the stops back.
+- **Delete a stop:** from the stop's menu on the Stops screen, after a confirmation. The server deletes the stop first and removes it from the list second, so a failure part way leaves it listed and a retry finishes the job. Then the phone drops any of the stop's audio still in its buffer.
+- **Delete account:** from Account, after a confirmation. Firebase only deletes a user who signed in recently, so Google asks the user to sign in again first (inside the tap, so the popup isn't blocked). Then the phone stops resending, clears its buffer and voice settings, and waits for a resend already running, so no upload can create a stop again. Then the server deletes every stop (open ones too, closing their sockets) and the list, and Firebase deletes the user last. If the server step fails, the Firebase user stays, so the user can sign in and retry. Every step is safe to repeat.
 - **Sign-in is required.** There are no signed-out stops: Start is only offered to a signed-in user, so every stop belongs to a user ID.
 - **Start never waits for the network.** The client makes the stop ID itself (a UUID) and records into the local buffer right away; the server calls happen in parallel. v1 assumes the phone has a connection at Start.
 - **The WebSocket is authenticated once, when it opens,** so token renewal can't cut off a stop in progress. Browsers can't set headers on a WebSocket, so the client first gets a short-lived, single-use ticket from an authenticated request and passes the ticket when it opens the socket. The ID token never goes in a URL. See [flow.md](flow.md#1-start-a-session).
@@ -151,10 +154,6 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 
 - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min.
 - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
-
-## Tasks (not designed yet)
-
-- **Delete account and all stops** (Account screen): delete every stop's audio in R2, clear each stop's Durable Object and the user's account Durable Object, and delete the Firebase user. Must be safe to retry after a partial failure; a Workflow is a likely fit.
 
 ## Later, not v1
 

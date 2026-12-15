@@ -2,6 +2,8 @@
 
 A private voice coach for a police traffic stop, built on Cloudflare.
 
+> **A hobby project, built as a take-home assignment for a job application at Cloudflare.** Not a product or a legal service, and not tested in a real stop. Inspired by the song [“Lights In My Rearview”](https://www.youtube.com/watch?v=8VH6Z_sjxCQ) by AMXXR.
+
 During a stop, Rearview listens to the encounter and speaks short, calm lines into **one earbud**, only to the driver: what they can say, and reminders to stay safe. After the stop, it writes a summary that the driver can give to a lawyer: the whole conversation with who spoke and when, and an overview of questions, answers and possible issues. Every line can be checked against the stored audio.
 
 > **Legal information, not legal advice.** Rearview is not a lawyer and does not replace one. It covers one jurisdiction (New York City) and traffic stops only.
@@ -161,7 +163,7 @@ cd packages/worker && npx wrangler deploy --var FIREBASE_PROJECT_ID:your-project
 
 ## Limitations
 
-- **The corpus is empty for now** (`content/us-ny-nyc/corpus.json`), so coaching only uses the fixed safe lines until the NYC content is added.
+- **The corpus is small and hand-written:** 25 short sections (federal, New York State, NYC), each checked against its source on one date ([SOURCES.md](content/us-ny-nyc/SOURCES.md)). Laws change; it is not kept up to date on its own.
 - **Recording legality** is out of scope for this demo: recording is always on.
 - **Voice round-trip latency has not been measured yet.**
 - **Speaker labels come from the LLM's reading of context**, so many lines stay `unattributed`. A voice signature (diarization) is planned for later.
@@ -169,14 +171,30 @@ cd packages/worker && npx wrangler deploy --var FIREBASE_PROJECT_ID:your-project
 - **Some state lives only in memory.** The current turn and the transcription overlap are kept in Durable Object memory. If the object restarts mid-stop, coaching context is lost, and a window whose transcription never ran shows as "audio not transcribed" (its audio is still stored).
 - **Mobile browsers may suspend the mic** when the phone locks or the tab goes to the background, especially iOS Safari. The phone announces this when it happens.
 - **Not yet tested on a real phone** or with a real stop.
-- **Delete account** is shown in the app but not built yet.
+- **Sharing a stop** is shown in the stop menu but not built yet.
 
 ## Repository layout
 
 ```
 packages/shared   Types and the wire protocol used by both sides
-packages/worker   Worker, Durable Objects, Workflow, adapters, tests
-packages/client   The PWA (no framework), served by the Worker as static assets
+packages/worker   The Worker. One job per file, grouped by area:
+  src/http          router, one file per route, token checks
+  src/session       the EncounterSession Durable Object and its parts (tickets, windows,
+                    transcription, coaching, summary scheduling, deletion)
+  src/summary       the summary Workflow: pieces, grouping, lines, overview
+  src/coach         the live coaching prompt, response checks, Workers AI call
+  src/speech        Whisper, words, turns
+  src/corpus        corpus types, parsing, lookup
+  src/account       the UserAccount Durable Object
+  src/audio, lib    WAV handling, small shared helpers
+  test/             the same folders as src
+packages/client   The PWA (no framework), served by the Worker as static assets:
+  src/api           server calls, response parsers, Firebase sign-in
+  src/sync          the WebSocket link, local buffer, resends
+  src/recording     one stop from Start to Stop
+  src/audio         capture, windows, WAV, speech, summary playback
+  src/screens       one folder or file per screen
+  src/ui            shared building blocks
 content/          The corpus, one folder per jurisdiction
 docs/             Architecture, data flow, user story
 ```

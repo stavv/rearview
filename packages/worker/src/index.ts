@@ -1,9 +1,9 @@
-import { firebaseKeyGetter } from "./auth";
-import { handleRequest } from "./router";
+import { firebaseKeyGetter } from "./http/auth/firebase-keys";
+import { handleRequest } from "./http/router";
 
-export { EncounterSession } from "./encounter-session";
-export { EncounterSummary } from "./encounter-summary";
-export { UserAccount } from "./user-account";
+export { UserAccount } from "./account/user-account";
+export { EncounterSession } from "./session/encounter-session";
+export { EncounterSummary } from "./summary/encounter-summary";
 
 // Module scope, so the certificate cache lives as long as the isolate.
 const getKey = firebaseKeyGetter();

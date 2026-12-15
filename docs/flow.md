@@ -188,3 +188,64 @@ sequenceDiagram
 ```
 
 The summary lists every stored window with its time range. To play from a line, the client finds the window that holds the line's start and starts there, partway into it. It schedules the next windows back to back, so the stop plays without gaps.
+
+## 8. Delete a stop
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant W as Worker
+    participant S as EncounterSession DO
+    participant R as R2
+    participant U as UserAccount DO
+
+    C->>C: stop menu → Delete stop → confirm
+    C->>W: DELETE /api/encounters/{id}
+    W->>W: verify ID token
+    W->>S: deleteStop(uid)
+    alt not the owner, or no such stop
+        S-->>W: not_found
+        W-->>C: 404
+    else still open
+        S-->>W: open
+        W-->>C: 409 (the client says it is still recording)
+    else
+        S->>S: refuse new windows, wait for uploads in progress
+        S->>R: list encounters/{id}/ page by page, delete each page
+        S->>S: delete alarm, delete all storage, keep a "deleted" marker
+        S-->>W: ok
+        W->>U: removeStop(id)
+        W-->>C: 204
+        C->>C: drop the stop's windows from the local buffer, reload Stops
+    end
+```
+
+A repeat of the call answers 204 again. A late summary run or resent audio finds the marker and changes nothing. A phone that still holds the stop's audio gets 404 when it resends, and drops that audio.
+
+## 9. Delete the account
+
+```mermaid
+sequenceDiagram
+    participant C as Browser client
+    participant G as Google (Firebase Auth)
+    participant W as Worker
+    participant U as UserAccount DO
+    participant S as EncounterSession DO (each stop)
+
+    C->>C: Account → Delete account and all stops → confirm
+    C->>G: sign in again (popup)
+    G-->>C: ok
+    C->>C: stop resends, clear the local buffer and voice settings
+    C->>W: DELETE /api/account
+    W->>U: allStopIds()
+    loop each stop
+        W->>S: deleteStop(uid, force) (closes its socket if open)
+        W->>U: removeStop(id)
+    end
+    W-->>C: 204
+    C->>C: (nothing left on the phone)
+    C->>G: delete the Firebase user
+    G-->>C: signed out → sign-in screen
+```
+
+Each stop leaves the list only after it is deleted, so a failure part way can be retried. If the server step fails, the Firebase user is kept for the retry.
