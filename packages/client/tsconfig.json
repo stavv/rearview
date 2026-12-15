@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"] },
-  "include": ["src", "../shared/src"]
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["src", "../shared/src"],
+  // The worklet and the service worker run in other global scopes; each has its own tsconfig.
+  "exclude": ["src/worklet", "src/sw"]
 }

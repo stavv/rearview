@@ -1,0 +1,6 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  // AudioWorkletGlobalScope: no DOM. Its globals are declared in audio-worklet.d.ts.
+  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "include": ["."]
+}
