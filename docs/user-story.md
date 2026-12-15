@@ -6,7 +6,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 
 - The user signs in with Google and adds Rearview to the Home Screen.
 - The Home screen has one large **Start** button, a menu (Stops, Account) and a status line: "Mic ready · New York City · Traffic stops".
-- In **Account** they can see their Google account, the jurisdiction and Home Screen status, pick the voice Rearview speaks with, sign out, or delete the account and all stops.
+- In **Account** they can see their Google account, the jurisdiction and Home Screen status, open **Coaching voice** to pick the voice and speed Rearview speaks with (and play a sample in the earbud), sign out, or delete the account and all stops.
 
 ## Before the stop
 

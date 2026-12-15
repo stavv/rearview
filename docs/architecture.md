@@ -52,9 +52,9 @@ Not drawn, to keep the diagram readable: the background job reads the log from t
 ## Components
 
 ### Client
-- **Screens:** sign-in (Google), Home (Start button, earbud tooltip, status line "Mic ready · New York City · Traffic stops"), a menu with Stops and Account, Stops (past stops: "Summary ready" / "Interrupted"), Account (Google account, jurisdiction, voice, Home Screen status, sign out, delete account and all stops), and the recording screen. See [user-story.md](user-story.md).
+- **Screens:** sign-in (Google), Home (Start button, earbud tooltip, status line "Mic ready · New York City · Traffic stops"), a menu with Stops and Account, Stops (past stops: "Summary ready" / "Interrupted"), Account (Google account, jurisdiction, coaching voice, Home Screen status, sign out, delete account and all stops), Coaching voice, and the recording screen. See [user-story.md](user-story.md).
 - **Recording screen looks like a music player,** so the screen doesn't draw the officer's attention. Only its Pause button works, and it is the way to end the stop: it asks "Stop playback?" with *Keep playing* / *Stop*. There is no real pause. There is no text input.
-- **Voice:** the user picks the `speechSynthesis` voice in Account; the choice is stored on the device.
+- **Coaching voice:** a screen opened from Account lists the phone's English `speechSynthesis` voices, with a speed setting (slower, normal, faster) and a "Play sample" button. The choice is stored on the device.
 - **Local buffer:** each window is saved on the device before it is sent and deleted only when the session acks it. After a reconnect, unacked windows are resent in `seq` order.
 - **Audio capture:** collects raw PCM and wraps each window in a WAV header (16 kHz mono), sent over the live connection. Each window is a complete file.
 - **Soft cut:** windows aim for 5 s and end at the quietest moment between 4 and 6 s. Windows don't overlap and have no gaps.
