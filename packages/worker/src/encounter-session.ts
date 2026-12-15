@@ -8,9 +8,18 @@ import {
   type ServerMessage,
   TICKET_PARAM,
 } from "@rearview/shared";
+import {
+  type Coach,
+  classifyAiError,
+  type PastTurn,
+  workersAiCoach,
+} from "./coach";
 import { audioKey, interruptTimeoutMs, summaryInstanceId } from "./config";
+import { loadCorpus } from "./corpora";
+import { type Corpus, retrieve } from "./corpus";
 import { type SpeechToText, workersAiSpeechToText } from "./stt";
 import {
+  advanceTurns,
   joinWords,
   lastSentence,
   type TimedWord,
@@ -33,6 +42,12 @@ export const SUMMARY_RETRY_MS = 10_000;
 
 /** Audio of the previous window prepended for STT only (never stored). */
 export const STT_OVERLAP_MS = 500;
+
+/** A turn that ended longer ago than this (in encounter time) gets no coaching: the moment passed. */
+export const COACH_MAX_AGE_MS = 20_000;
+
+/** Earlier turns sent to the LLM as context. */
+export const RECENT_TURNS = 6;
 
 /** Close code sent to a socket replaced by a newer connection of the same encounter. */
 export const CLOSE_REPLACED = 4000;
@@ -74,8 +89,21 @@ export class EncounterSession extends DurableObject<Env> {
   /** Public so tests can swap in a fake; Workers AI otherwise. */
   speechToText: SpeechToText;
 
+  /** Public so tests can swap in a fake; Workers AI otherwise. */
+  coach: Coach;
+
+  /** Public so tests can swap in their own; the bundled jurisdiction otherwise. */
+  corpus: Corpus;
+
   /** STT runs one window at a time, in arrival order, so each sees the previous one's result. */
   private transcription: Promise<void> = Promise.resolve();
+
+  /** LLM calls run one turn at a time, apart from STT, so a slow call never delays transcription. */
+  private coaching: Promise<void> = Promise.resolve();
+
+  /** Words of the turn still going; in memory only, like the context below. */
+  private pendingTurn: TimedWord[] = [];
+  private recentTurns: PastTurn[] = [];
 
   /** The previous window's last samples, kept in memory only; lost on eviction (then no overlap). */
   private previousTail: { seq: number; pcm: Pcm16 } | null = null;
@@ -86,6 +114,11 @@ export class EncounterSession extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.speechToText = workersAiSpeechToText(env.AI, env.STT_MODEL);
+    this.coach = workersAiCoach(
+      (model, inputs) => env.AI.run(model, inputs),
+      env.LLM_MODEL,
+    );
+    this.corpus = loadCorpus();
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS encounter (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -111,7 +144,9 @@ export class EncounterSession extends DurableObject<Env> {
         received_at INTEGER NOT NULL,
         overlap_ms INTEGER,
         text TEXT,
-        speaker TEXT NOT NULL DEFAULT 'unattributed'
+        speaker TEXT NOT NULL DEFAULT 'unattributed',
+        -- 1 once a turn labeled this window; a second, different label makes it unattributed.
+        speaker_set INTEGER NOT NULL DEFAULT 0
       );
     `);
   }
@@ -239,31 +274,34 @@ export class EncounterSession extends DurableObject<Env> {
       this.ctx.storage.sql.exec("UPDATE encounter SET needs_summary = 1");
       if (inserted > 0) {
         this.transcription = this.transcription.then(async () => {
-          await this.transcribe(header, wav);
+          const words = await this.transcribe(header, wav);
+          if (words !== null) this.followTurns(header, words);
         });
       }
     }
     send(ws, { type: "ack", seq: header.seq });
   }
 
-  /** Resolves once every window received so far has been through STT. */
-  settled(): Promise<void> {
-    return this.transcription;
+  /** Resolves once every window received so far has been through STT and coaching. */
+  async settled(): Promise<void> {
+    await this.transcription;
+    await this.coaching;
   }
 
   /**
    * Flow 2, after the ack: STT with a short overlap from the previous window, keep only this
-   * window's words, store the text. Never throws: a failure leaves the text null and is announced.
+   * window's words, store the text. Never throws: a failure leaves the text null, is announced,
+   * and returns null (unknown speech, so turns are left as they are).
    */
   private async transcribe(
     header: AudioWindowHeader,
     wav: Uint8Array,
-  ): Promise<TimedWord[]> {
+  ): Promise<TimedWord[] | null> {
     const pcm = parseWav(wav);
     if (!pcm.ok) {
       console.error(`Window ${header.seq} is not usable audio: ${pcm.error}`);
       this.announce("stt_failed");
-      return [];
+      return null;
     }
     const previous =
       this.previousTail?.seq === header.seq - 1 ? this.previousTail.pcm : null;
@@ -289,7 +327,61 @@ export class EncounterSession extends DurableObject<Env> {
     } catch (error) {
       console.error(`STT failed for window ${header.seq}`, error);
       this.announce("stt_failed");
-      return [];
+      return null;
+    }
+  }
+
+  /** Flow 3: a pause of ~1 s ends a turn; each ended turn goes to the LLM once. */
+  private followTurns(header: AudioWindowHeader, words: TimedWord[]): void {
+    const progress = advanceTurns(this.pendingTurn, words, header.tEndMs);
+    this.pendingTurn = progress.pending;
+    for (const turn of progress.completed) {
+      this.coaching = this.coaching.then(() => this.coachTurn(turn));
+    }
+  }
+
+  /** Labels the turn's windows and speaks a coaching line if the LLM gives one. Never throws. */
+  private async coachTurn(turn: TimedWord[]): Promise<void> {
+    const encounter = this.requireEncounter();
+    const first = turn[0];
+    const last = turn[turn.length - 1];
+    if (first === undefined || last === undefined) return;
+    if (toStatus(encounter.status) !== "open") return;
+    // Encounter time now, from the server's start time; resent old audio is too late to coach on.
+    const elapsedMs = Date.now() - Date.parse(encounter.started_at);
+    if (elapsedMs - last.endMs > COACH_MAX_AGE_MS) return;
+
+    const text = joinWords(turn);
+    const sections = retrieve(this.corpus, text);
+    let decision: Awaited<ReturnType<Coach>>;
+    try {
+      decision = await this.coach({
+        recentTurns: this.recentTurns,
+        turnText: text,
+        sections,
+      });
+    } catch (error) {
+      const failure = classifyAiError(error);
+      console.error(`Coaching failed (${failure.reason})`, failure.message);
+      this.announce(failure.reason);
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      `UPDATE windows
+       SET speaker = CASE WHEN speaker_set = 0 OR speaker = ? THEN ? ELSE 'unattributed' END,
+           speaker_set = 1
+       WHERE t_start_ms < ? AND t_end_ms > ?`,
+      decision.speaker,
+      decision.speaker,
+      last.endMs,
+      first.startMs,
+    );
+    this.recentTurns = [
+      ...this.recentTurns,
+      { speaker: decision.speaker, text },
+    ].slice(-RECENT_TURNS);
+    if (decision.line !== null) {
+      for (const ws of this.ctx.getWebSockets()) send(ws, decision.line);
     }
   }
 

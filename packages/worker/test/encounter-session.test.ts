@@ -9,11 +9,13 @@ import {
   type ServerMessage,
 } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
+import type { Coach, CoachRequest } from "../src/coach";
 import { audioKey, summaryInstanceId } from "../src/config";
 import type { EncounterSession } from "../src/encounter-session";
 import { handleRequest } from "../src/router";
 import type { SpeechToText, SttRequest } from "../src/stt";
 import { encodeWav } from "../src/wav";
+import { TEST_CORPUS } from "./fixtures/corpus";
 import { signToken, testAuth } from "./fixtures/tokens";
 
 const ORIGIN = "https://rearview.test";
@@ -412,6 +414,179 @@ describe("EncounterSession speech-to-text", () => {
       type: "degraded",
       reason: "stt_failed",
     });
+    expect(requests).toHaveLength(0);
+    client.ws.close();
+  });
+});
+
+/** STT that returns the given words for each window in turn (times relative to the sent audio). */
+function scriptedStt(
+  perWindow: { text: string; startMs: number; endMs: number }[][],
+): SpeechToText {
+  let call = 0;
+  return async () => perWindow[call++] ?? [];
+}
+
+function useCoach(id: string, coach: Coach): Promise<void> {
+  return runInDurableObject(
+    env.ENCOUNTER_SESSION.getByName(id),
+    (instance: EncounterSession) => {
+      instance.coach = coach;
+      instance.corpus = TEST_CORPUS;
+    },
+  );
+}
+
+function speakers(id: string): Promise<string[]> {
+  return runInDurableObject(
+    env.ENCOUNTER_SESSION.getByName(id),
+    (_instance, state) =>
+      state.storage.sql
+        .exec<{ speaker: string }>("SELECT speaker FROM windows ORDER BY seq")
+        .toArray()
+        .map((row) => row.speaker),
+  );
+}
+
+describe("EncounterSession coaching", () => {
+  it("sends one turn to the coach after a pause, labels its windows and speaks the line", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([
+        // Window 0: the officer starts at 3 s and is still talking at the 5 s cut.
+        [
+          { text: "Can", startMs: 3000, endMs: 3400 },
+          { text: "I", startMs: 3500, endMs: 3700 },
+          { text: "search", startMs: 4200, endMs: 4800 },
+        ],
+        // Window 1 (0.5 s overlap): "your car?" then silence from 6.2 s.
+        [
+          { text: "your", startMs: 500, endMs: 800 },
+          { text: "car?", startMs: 900, endMs: 1200 },
+        ],
+      ]),
+    );
+    const requests: CoachRequest[] = [];
+    await useCoach(id, async (request) => {
+      requests.push(request);
+      return {
+        speaker: "officer",
+        line: {
+          type: "coach",
+          text: "You can calmly say you don't consent.",
+          citation: null,
+        },
+      };
+    });
+    sendWindow(client, 0);
+    await client.next();
+    await settled(id);
+    expect(requests).toHaveLength(0);
+    sendWindow(client, 1);
+    await client.next();
+    expect(await client.next()).toEqual({
+      type: "coach",
+      text: "You can calmly say you don't consent.",
+      citation: null,
+    });
+    await settled(id);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.turnText).toBe("Can I search your car?");
+    expect(requests[0]?.sections.map((s) => s.id)).toEqual(["consent-search"]);
+    expect(await speakers(id)).toEqual(["officer", "officer"]);
+    client.ws.close();
+  });
+
+  it("marks a window unattributed when two turns in it get different speakers", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([
+        [
+          { text: "License.", startMs: 0, endMs: 600 },
+          { text: "Okay.", startMs: 2000, endMs: 2400 },
+        ],
+      ]),
+    );
+    const labels = ["officer", "user"] as const;
+    let call = 0;
+    await useCoach(id, async () => ({
+      speaker: labels[call++] ?? "unattributed",
+      line: null,
+    }));
+    sendWindow(client, 0);
+    await client.next();
+    await settled(id);
+    expect(await speakers(id)).toEqual(["unattributed"]);
+    client.ws.close();
+  });
+
+  it("announces a coaching failure once and keeps the labels unattributed", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([
+        [{ text: "Hello.", startMs: 0, endMs: 500 }],
+        [{ text: "Hi.", startMs: 1000, endMs: 1500 }],
+      ]),
+    );
+    await useCoach(id, async () => {
+      throw new Error("3036: Account limited");
+    });
+    sendWindow(client, 0);
+    expect(await client.next()).toEqual({ type: "ack", seq: 0 });
+    expect(await client.next()).toEqual({ type: "degraded", reason: "quota" });
+    sendWindow(client, 1);
+    expect(await client.next()).toEqual({ type: "ack", seq: 1 });
+    await settled(id);
+    expect(await speakers(id)).toEqual(["unattributed", "unattributed"]);
+    client.ws.close();
+  });
+
+  it("doesn't coach once the encounter is no longer open", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([[{ text: "Hello.", startMs: 0, endMs: 500 }]]),
+    );
+    const requests: CoachRequest[] = [];
+    await useCoach(id, async (request) => {
+      requests.push(request);
+      return { speaker: "user", line: null };
+    });
+    client.ws.send(JSON.stringify({ type: "end" }));
+    await client.next();
+    sendWindow(client, 0);
+    await client.next();
+    await settled(id);
+    expect(requests).toHaveLength(0);
+    client.ws.close();
+  });
+
+  it("doesn't coach on old audio resent long after it was recorded", async () => {
+    const id = crypto.randomUUID();
+    const client = await connect(
+      id,
+      scriptedStt([[{ text: "Hello.", startMs: 0, endMs: 500 }]]),
+    );
+    const requests: CoachRequest[] = [];
+    await useCoach(id, async (request) => {
+      requests.push(request);
+      return { speaker: "user", line: null };
+    });
+    await runInDurableObject(
+      env.ENCOUNTER_SESSION.getByName(id),
+      (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE encounter SET started_at = ?",
+          new Date(Date.now() - 60_000).toISOString(),
+        );
+      },
+    );
+    sendWindow(client, 0);
+    await client.next();
+    await settled(id);
     expect(requests).toHaveLength(0);
     client.ws.close();
   });
