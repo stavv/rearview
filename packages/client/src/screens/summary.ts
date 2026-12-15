@@ -9,6 +9,12 @@ import {
   icon,
   type Screen,
 } from "../dom";
+import {
+  activeLineSeq,
+  ContinuousPlayer,
+  type PlayerState,
+  playbackSeqs,
+} from "../playback";
 import { routes } from "../router";
 
 /** The server's text for a window whose audio is stored but wasn't transcribed. */
@@ -26,7 +32,7 @@ export function summaryScreen(api: Api, encounterId: string): Screen {
     { class: "stack-lg" },
     h("p", { class: "muted" }, "Loading…"),
   );
-  const player = new LinePlayer(api, encounterId);
+  let player: ContinuousPlayer | null = null;
   let disposed = false;
 
   const load = () => {
@@ -36,7 +42,10 @@ export function summaryScreen(api: Api, encounterId: string): Screen {
       .then((summary) => {
         if (disposed) return;
         if (summary) {
-          body.replaceChildren(...renderSummary(summary, player));
+          player?.dispose();
+          const rendered = renderSummary(summary, api);
+          player = rendered.player;
+          body.replaceChildren(...rendered.elements);
           return;
         }
         const refresh = h(
@@ -81,16 +90,23 @@ export function summaryScreen(api: Api, encounterId: string): Screen {
     ),
     dispose: () => {
       disposed = true;
-      player.dispose();
+      player?.dispose();
     },
   };
 }
 
 function renderSummary(
   summary: EncounterSummary,
-  player: LinePlayer,
-): HTMLElement[] {
-  return [
+  api: Api,
+): { elements: HTMLElement[]; player: ContinuousPlayer | null } {
+  const timeline =
+    summary.timeline.length === 0
+      ? {
+          el: h("p", { class: "muted" }, "No speech was transcribed."),
+          player: null,
+        }
+      : timelineWithPlayer(summary, api);
+  const elements = [
     summary.partial
       ? h(
           "p",
@@ -105,16 +121,7 @@ function renderSummary(
           { class: "banner" },
           "The written summary isn't available. The timeline and audio are complete.",
         ),
-    section(
-      "Timeline",
-      summary.timeline.length === 0
-        ? h("p", { class: "muted" }, "No speech was transcribed.")
-        : h(
-            "ol",
-            { class: "timeline" },
-            ...summary.timeline.map((line) => timelineRow(line, player)),
-          ),
-    ),
+    section("Timeline", timeline.el),
     ...(summary.written
       ? [
           listSection("Questions asked", summary.questionsAsked),
@@ -123,6 +130,7 @@ function renderSummary(
         ]
       : []),
   ].filter((el): el is HTMLElement => el !== null);
+  return { elements, player: timeline.player };
 }
 
 function section(title: string, content: HTMLElement): HTMLElement {
@@ -138,22 +146,110 @@ function listSection(title: string, items: string[]): HTMLElement {
   );
 }
 
-function timelineRow(line: SummaryLine, player: LinePlayer): HTMLElement {
-  // Audio with no transcript: the play button is the only way to check this line.
-  const untranscribed = line.text === NOT_TRANSCRIBED;
-  const play = h(
+const STATUS_TEXT: Record<PlayerState, string> = {
+  idle: "Play the whole stop",
+  loading: "Loading audio…",
+  playing: "Playing",
+  paused: "Paused",
+  ended: "Finished. Play again",
+  error: "Couldn't load the audio. Try again",
+};
+
+/**
+ * The timeline plus one control that plays the whole stop. The line being heard is highlighted
+ * and kept in view, like lyrics; tapping a line plays from there.
+ */
+function timelineWithPlayer(
+  summary: EncounterSummary,
+  api: Api,
+): { el: HTMLElement; player: ContinuousPlayer } {
+  const rows = new Map<number, HTMLLIElement>();
+  const lineSeqs = summary.timeline.map((line) => line.seq);
+  const toggle = h(
     "button",
-    {
-      class: untranscribed ? "icon-button accent" : "icon-button",
-      type: "button",
-      "aria-label": `Play audio at ${formatClock(line.tStartMs)}`,
-    },
+    { class: "icon-button play-all", type: "button", "aria-label": "Play" },
     icon(ICONS.play),
   );
-  play.addEventListener("click", () => player.play(line.seq, play));
-  return h(
-    "li",
-    {},
+  const status = h(
+    "span",
+    { class: "muted", "aria-live": "polite" },
+    STATUS_TEXT.idle,
+  );
+  let highlighted: HTMLLIElement | null = null;
+
+  const player = new ContinuousPlayer(
+    api,
+    summary.encounterId,
+    playbackSeqs(summary.timeline),
+    {
+      onState: (state) => {
+        const showPause = state === "playing" || state === "loading";
+        toggle.replaceChildren(icon(showPause ? ICONS.pause : ICONS.play));
+        toggle.setAttribute("aria-label", showPause ? "Pause" : "Play");
+        status.textContent = STATUS_TEXT[state];
+        status.classList.toggle("error", state === "error");
+        if (state === "ended") highlight(null);
+      },
+      onSeq: (seq) => {
+        const lineSeq = activeLineSeq(lineSeqs, seq);
+        // Between windows (seq null) keep the current line lit rather than flicker.
+        if (seq !== null)
+          highlight(lineSeq === null ? null : (rows.get(lineSeq) ?? null));
+      },
+    },
+  );
+
+  function highlight(row: HTMLLIElement | null): void {
+    if (row === highlighted) return;
+    highlighted?.classList.remove("playing");
+    highlighted?.removeAttribute("aria-current");
+    highlighted = row;
+    if (row === null) return;
+    row.classList.add("playing");
+    row.setAttribute("aria-current", "true");
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    row.scrollIntoView({
+      block: "center",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }
+
+  toggle.addEventListener("click", () => player.toggle());
+  const list = h(
+    "ol",
+    { class: "timeline" },
+    ...summary.timeline.map((line) => {
+      const row = timelineRow(line, () => player.playFrom(line.seq));
+      rows.set(line.seq, row);
+      return row;
+    }),
+  );
+  return {
+    el: h(
+      "div",
+      { class: "stack" },
+      h("div", { class: "player-bar" }, toggle, status),
+      list,
+    ),
+    player,
+  };
+}
+
+function timelineRow(
+  line: SummaryLine,
+  playFromHere: () => void,
+): HTMLLIElement {
+  // Audio with no transcript: listening is the only way to check this line.
+  const untranscribed = line.text === NOT_TRANSCRIBED;
+  const button = h(
+    "button",
+    {
+      class: "line",
+      type: "button",
+      "aria-label": `Play from ${formatClock(line.tStartMs)}`,
+    },
     h("span", { class: "time" }, formatClock(line.tStartMs)),
     h(
       "span",
@@ -167,53 +263,7 @@ function timelineRow(line: SummaryLine, player: LinePlayer): HTMLElement {
         ? h("span", { class: "muted" }, "Not transcribed. Play the audio.")
         : h("span", {}, line.text),
     ),
-    play,
   );
-}
-
-/**
- * Plays one stored window. `<audio src>` can't send the Bearer header, so the audio is
- * fetched with it and played from a blob URL.
- */
-class LinePlayer {
-  private readonly urls = new Map<number, string>();
-  private readonly audio = new Audio();
-
-  constructor(
-    private readonly api: Api,
-    private readonly encounterId: string,
-  ) {}
-
-  play(seq: number, button: HTMLButtonElement): void {
-    button.disabled = true;
-    this.urlFor(seq)
-      .then((url) => {
-        this.audio.src = url;
-        return this.audio.play();
-      })
-      .catch((error: unknown) => {
-        console.error(`Could not play audio ${seq}`, error);
-        button.classList.add("failed");
-      })
-      .finally(() => {
-        button.disabled = false;
-      });
-  }
-
-  dispose(): void {
-    this.audio.pause();
-    this.audio.removeAttribute("src");
-    for (const url of this.urls.values()) URL.revokeObjectURL(url);
-    this.urls.clear();
-  }
-
-  private async urlFor(seq: number): Promise<string> {
-    const cached = this.urls.get(seq);
-    if (cached) return cached;
-    const url = URL.createObjectURL(
-      await this.api.getAudio(this.encounterId, seq),
-    );
-    this.urls.set(seq, url);
-    return url;
-  }
+  button.addEventListener("click", playFromHere);
+  return h("li", untranscribed ? { class: "untranscribed" } : {}, button);
 }

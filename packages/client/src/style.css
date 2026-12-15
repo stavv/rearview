@@ -225,14 +225,6 @@ button:disabled {
   color: var(--text);
 }
 
-.icon-button.accent {
-  color: var(--accent);
-}
-
-.icon-button.failed {
-  color: var(--danger);
-}
-
 .icon {
   display: inline-flex;
   width: 24px;
@@ -389,14 +381,6 @@ button:disabled {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.timeline li {
-  display: grid;
-  grid-template-columns: 3.2em 1fr var(--touch);
-  gap: 8px;
-  align-items: start;
-  padding: 10px 0;
 }
 
 .timeline li + li {
@@ -561,4 +545,48 @@ dialog.confirm .row > button {
   flex: 1;
   padding: 0 12px;
   white-space: nowrap;
+}
+
+/* ---------- Continuous playback ---------- */
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.play-all {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.timeline .line {
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: background-color 0.2s;
+}
+
+.timeline li.playing .line {
+  background: var(--divider);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.timeline li.untranscribed .time {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline .line {
+    transition: none;
+  }
 }
