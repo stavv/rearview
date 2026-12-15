@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "types": "wrangler types",
-    "typecheck": "wrangler types --check && tsc -p . && tsc -p test",
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "wrangler types --check --strict-vars=false && tsc -p . && tsc -p test",
     "test": "vitest run"
   },
   "dependencies": {

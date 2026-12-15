@@ -178,3 +178,24 @@ describe("wav", () => {
     expect(concat(tail(pcm, 250), pcm).data.length).toBe(8000 + 32_000);
   });
 });
+
+describe("wordsFromWhisper on untrusted output", () => {
+  it("rejects output without text and skips malformed words", () => {
+    expect(() => wordsFromWhisper(null)).toThrow(/no text/);
+    expect(() => wordsFromWhisper({ segments: [] })).toThrow(/no text/);
+    expect(
+      wordsFromWhisper({
+        text: "a b",
+        segments: [
+          {
+            words: [
+              { word: "a", start: "0", end: 1 },
+              { word: "b", start: 1, end: 2 },
+              7,
+            ],
+          },
+        ],
+      }),
+    ).toEqual([{ text: "b", startMs: 1000, endMs: 2000 }]);
+  });
+});

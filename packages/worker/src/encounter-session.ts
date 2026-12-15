@@ -14,6 +14,7 @@ import {
   type Coach,
   classifyAiError,
   type PastTurn,
+  type RunModel,
   workersAiCoach,
 } from "./coach";
 import { audioKey, interruptTimeoutMs, summaryInstanceId } from "./config";
@@ -128,11 +129,9 @@ export class EncounterSession extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.speechToText = workersAiSpeechToText(env.AI, env.STT_MODEL);
-    this.coach = workersAiCoach(
-      (model, inputs) => env.AI.run(model, inputs),
-      env.LLM_MODEL,
-    );
+    const run: RunModel = (model, inputs) => env.AI.run(model, inputs);
+    this.speechToText = workersAiSpeechToText(run, env.STT_MODEL);
+    this.coach = workersAiCoach(run, env.LLM_MODEL);
     this.corpus = loadCorpus();
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS encounter (

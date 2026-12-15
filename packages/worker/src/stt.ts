@@ -1,3 +1,4 @@
+import type { RunModel } from "./coach";
 import type { SttWord } from "./transcript";
 
 export interface SttRequest {
@@ -9,15 +10,13 @@ export interface SttRequest {
 /** Speech-to-text as the session needs it. Tests pass a fake. */
 export type SpeechToText = (request: SttRequest) => Promise<SttWord[]>;
 
-type WhisperOutput = Ai_Cf_Openai_Whisper_Large_V3_Turbo_Output;
-
 /** Workers AI Whisper. `vad_filter` stays off: windows are short and cut at quiet points already. */
 export function workersAiSpeechToText(
-  ai: Ai,
-  model: Env["STT_MODEL"],
+  run: RunModel,
+  model: string,
 ): SpeechToText {
   return async ({ wav, initialPrompt }) => {
-    const output = await ai.run(model, {
+    const output = await run(model, {
       audio: toBase64(wav),
       task: "transcribe",
       language: "en",
@@ -28,40 +27,45 @@ export function workersAiSpeechToText(
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A timed piece of Whisper output in ms, or null when a field is missing or the wrong type. */
+function timed(text: unknown, start: unknown, end: unknown): SttWord | null {
+  if (
+    typeof text !== "string" ||
+    typeof start !== "number" ||
+    typeof end !== "number"
+  )
+    return null;
+  return { text, startMs: start * 1000, endMs: end * 1000 };
+}
+
 /**
- * Flattens Whisper's segments into words with times in ms. A segment without word times counts as
- * one word spanning the segment, so it still gets placed by its midpoint.
+ * Flattens Whisper's output (`segments[].words[]`, times in seconds) into words with times in ms.
+ * A segment without word times counts as one word spanning the segment, so it still gets placed
+ * by its midpoint. Output is narrowed from `unknown`: the model ID is configuration, not a type.
  */
-export function wordsFromWhisper(output: WhisperOutput): SttWord[] {
+export function wordsFromWhisper(output: unknown): SttWord[] {
+  if (!isRecord(output) || typeof output.text !== "string") {
+    throw new Error("Whisper output has no text");
+  }
+  const segments = Array.isArray(output.segments) ? output.segments : [];
   const words: SttWord[] = [];
-  for (const segment of output.segments ?? []) {
-    const segmentWords = segment.words ?? [];
+  for (const segment of segments) {
+    if (!isRecord(segment)) continue;
+    const segmentWords = Array.isArray(segment.words) ? segment.words : [];
     if (segmentWords.length === 0) {
-      if (
-        segment.text !== undefined &&
-        segment.start !== undefined &&
-        segment.end !== undefined
-      ) {
-        words.push({
-          text: segment.text,
-          startMs: segment.start * 1000,
-          endMs: segment.end * 1000,
-        });
-      }
+      const whole = timed(segment.text, segment.start, segment.end);
+      if (whole !== null) words.push(whole);
       continue;
     }
     for (const word of segmentWords) {
-      if (
-        word.word === undefined ||
-        word.start === undefined ||
-        word.end === undefined
-      )
-        continue;
-      words.push({
-        text: word.word,
-        startMs: word.start * 1000,
-        endMs: word.end * 1000,
-      });
+      const one = isRecord(word)
+        ? timed(word.word, word.start, word.end)
+        : null;
+      if (one !== null) words.push(one);
     }
   }
   if (words.length === 0 && output.text.trim() !== "") {
