@@ -2,11 +2,19 @@
   "name": "@rearview/client",
   "private": true,
   "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p . && tsc -p src/worklet && tsc -p src/sw",
+    "test": "vitest run"
+  },
   "dependencies": {
     "@rearview/shared": "*",
     "firebase": "^13.5.1"
   },
   "devDependencies": {
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "vitest": "^4.1.12"
   }
 }
