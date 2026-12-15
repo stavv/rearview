@@ -1,4 +1,4 @@
-import type { Citation, EncounterStatus } from "./domain";
+import type { Citation, EncounterStatus, StopListItem } from "./domain";
 
 /*
  * The WebSocket protocol between the client and the EncounterSession Durable Object.
@@ -59,10 +59,35 @@ export type ServerMessage =
   AckMessage | CoachMessage | DegradedMessage | EndedMessage;
 
 // ---------- HTTP ----------
+// Every route needs `Authorization: Bearer <Firebase ID token>`, except the WebSocket,
+// which takes a ticket instead. An encounter the user doesn't own answers 404.
+
+export const apiPaths = {
+  /** GET: the user's stops (ListStopsResponse). */
+  encounters: (): string => "/api/encounters",
+  /**
+   * POST: create the encounter, or get a fresh ticket for one the user already owns
+   * (used on every reconnect). Answers CreateEncounterResponse.
+   */
+  encounter: (encounterId: string): string => `/api/encounters/${encounterId}`,
+  /** GET with `?ticket=`: WebSocket upgrade. */
+  socket: (encounterId: string): string => `/api/encounters/${encounterId}/ws`,
+  /** GET: the latest EncounterSummary, or 404 while none is ready. */
+  summary: (encounterId: string): string =>
+    `/api/encounters/${encounterId}/summary`,
+  /** GET: one stored audio window as audio/wav. */
+  audio: (encounterId: string, seq: number): string =>
+    `/api/encounters/${encounterId}/audio/${seq}`,
+};
 
 /** Response of `POST /api/encounters/{id}`: a single-use ticket for opening the WebSocket. */
 export interface CreateEncounterResponse {
   ticket: string;
+}
+
+/** Response of `GET /api/encounters`, newest first. */
+export interface ListStopsResponse {
+  stops: StopListItem[];
 }
 
 /** Query parameter carrying the ticket on `GET /api/encounters/{id}/ws`. */
