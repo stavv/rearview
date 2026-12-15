@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "types": "wrangler types",
-    "typecheck": "wrangler types --check && tsc -p ."
+    "typecheck": "wrangler types --check && tsc -p . && tsc -p test",
+    "test": "vitest run"
   },
   "dependencies": {
     "jose": "^6.3.1"
