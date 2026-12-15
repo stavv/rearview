@@ -154,11 +154,12 @@ export function parseEncounterSummary(
   value: unknown,
 ): ParseResult<EncounterSummary> {
   if (!isRecord(value)) return fail("summary is not an object");
-  const { encounterId, revision, partial, timeline } = value;
+  const { encounterId, revision, partial, timeline, written } = value;
   const { questionsAsked, answersGiven, possibleIssues } = value;
   if (typeof encounterId !== "string") return fail("summary needs encounterId");
   if (!isNonNegativeInteger(revision)) return fail("summary needs revision");
   if (typeof partial !== "boolean") return fail("summary needs partial");
+  if (typeof written !== "boolean") return fail("summary needs written");
   if (!Array.isArray(timeline)) return fail("summary needs a timeline");
   if (
     !isStringArray(questionsAsked) ||
@@ -180,6 +181,7 @@ export function parseEncounterSummary(
       revision,
       partial,
       timeline: lines,
+      written,
       questionsAsked,
       answersGiven,
       possibleIssues,

@@ -93,6 +93,7 @@ describe("HTTP responses", () => {
       revision: 1,
       partial: true,
       timeline: [{ seq: 0, tStartMs: 0, speaker: "unattributed", text: "Hi" }],
+      written: true,
       questionsAsked: ["Where are you going?"],
       answersGiven: [],
       possibleIssues: [],
@@ -107,5 +108,7 @@ describe("HTTP responses", () => {
         timeline: [{ seq: 0, tStartMs: 0, speaker: "driver", text: "Hi" }],
       }).ok,
     ).toBe(false);
+    const { written: _, ...withoutWritten } = summary;
+    expect(parseEncounterSummary(withoutWritten).ok).toBe(false);
   });
 });

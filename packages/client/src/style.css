@@ -225,6 +225,10 @@ button:disabled {
   color: var(--text);
 }
 
+.icon-button.accent {
+  color: var(--accent);
+}
+
 .icon-button.failed {
   color: var(--danger);
 }

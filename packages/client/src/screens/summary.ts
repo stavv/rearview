@@ -11,6 +11,9 @@ import {
 } from "../dom";
 import { routes } from "../router";
 
+/** The server's text for a window whose audio is stored but wasn't transcribed. */
+const NOT_TRANSCRIBED = "[audio not transcribed]";
+
 const SPEAKER_LABELS: Record<Speaker, string> = {
   user: "You",
   officer: "Officer",
@@ -95,6 +98,13 @@ function renderSummary(
           "This stop was interrupted. The summary covers only the audio that reached the server.",
         )
       : null,
+    summary.written
+      ? null
+      : h(
+          "p",
+          { class: "banner" },
+          "The written summary isn't available. The timeline and audio are complete.",
+        ),
     section(
       "Timeline",
       summary.timeline.length === 0
@@ -105,9 +115,13 @@ function renderSummary(
             ...summary.timeline.map((line) => timelineRow(line, player)),
           ),
     ),
-    listSection("Questions asked", summary.questionsAsked),
-    listSection("Answers given", summary.answersGiven),
-    listSection("Possible issues", summary.possibleIssues),
+    ...(summary.written
+      ? [
+          listSection("Questions asked", summary.questionsAsked),
+          listSection("Answers given", summary.answersGiven),
+          listSection("Possible issues", summary.possibleIssues),
+        ]
+      : []),
   ].filter((el): el is HTMLElement => el !== null);
 }
 
@@ -125,10 +139,12 @@ function listSection(title: string, items: string[]): HTMLElement {
 }
 
 function timelineRow(line: SummaryLine, player: LinePlayer): HTMLElement {
+  // Audio with no transcript: the play button is the only way to check this line.
+  const untranscribed = line.text === NOT_TRANSCRIBED;
   const play = h(
     "button",
     {
-      class: "icon-button",
+      class: untranscribed ? "icon-button accent" : "icon-button",
       type: "button",
       "aria-label": `Play audio at ${formatClock(line.tStartMs)}`,
     },
@@ -147,7 +163,9 @@ function timelineRow(line: SummaryLine, player: LinePlayer): HTMLElement {
         { class: `speaker ${line.speaker}` },
         SPEAKER_LABELS[line.speaker],
       ),
-      h("span", {}, line.text),
+      untranscribed
+        ? h("span", { class: "muted" }, "Not transcribed. Play the audio.")
+        : h("span", {}, line.text),
     ),
     play,
   );
