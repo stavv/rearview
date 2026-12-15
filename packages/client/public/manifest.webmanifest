@@ -1,0 +1,16 @@
+{
+  "name": "Rearview",
+  "short_name": "Rearview",
+  "description": "A private coach in your ear during a traffic stop.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1217",
+  "theme_color": "#0F1217",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
