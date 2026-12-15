@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   type AudioWindowHeader,
+  type DegradedReason,
   decodeAudioFrame,
   type EncounterStatus,
   parseClientTextMessage,
@@ -8,12 +9,30 @@ import {
   TICKET_PARAM,
 } from "@rearview/shared";
 import { audioKey, interruptTimeoutMs, summaryInstanceId } from "./config";
+import { type SpeechToText, workersAiSpeechToText } from "./stt";
+import {
+  joinWords,
+  lastSentence,
+  type TimedWord,
+  wordsInWindow,
+} from "./transcript";
+import {
+  concat,
+  durationMs,
+  encodeWav,
+  type Pcm16,
+  parseWav,
+  tail,
+} from "./wav";
 
 /** How long a WebSocket ticket stays valid. */
 export const TICKET_TTL_MS = 30_000;
 
 /** Delay before retrying a Workflow create() that failed. */
 export const SUMMARY_RETRY_MS = 10_000;
+
+/** Audio of the previous window prepended for STT only (never stored). */
+export const STT_OVERLAP_MS = 500;
 
 /** Close code sent to a socket replaced by a newer connection of the same encounter. */
 export const CLOSE_REPLACED = 4000;
@@ -52,8 +71,21 @@ function toStatus(value: string): EncounterStatus {
 
 /** One per encounter: live WebSocket, incident log, audio intake. */
 export class EncounterSession extends DurableObject<Env> {
+  /** Public so tests can swap in a fake; Workers AI otherwise. */
+  speechToText: SpeechToText;
+
+  /** STT runs one window at a time, in arrival order, so each sees the previous one's result. */
+  private transcription: Promise<void> = Promise.resolve();
+
+  /** The previous window's last samples, kept in memory only; lost on eviction (then no overlap). */
+  private previousTail: { seq: number; pcm: Pcm16 } | null = null;
+
+  /** Each failure is announced once per DO lifetime; the client speaks one safe line for it. */
+  private readonly degradedSent = new Set<DegradedReason>();
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.speechToText = workersAiSpeechToText(env.AI, env.STT_MODEL);
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS encounter (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -194,7 +226,7 @@ export class EncounterSession extends DurableObject<Env> {
         return;
       }
       // Two resends of one seq can both reach this point; the first row wins.
-      this.ctx.storage.sql.exec(
+      const inserted = this.ctx.storage.sql.exec(
         `INSERT INTO windows (seq, t_start_ms, t_end_ms, r2_key, sha256, received_at)
          VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (seq) DO NOTHING`,
         header.seq,
@@ -203,10 +235,81 @@ export class EncounterSession extends DurableObject<Env> {
         key,
         sha256,
         nowMs,
-      );
+      ).rowsWritten;
       this.ctx.storage.sql.exec("UPDATE encounter SET needs_summary = 1");
+      if (inserted > 0) {
+        this.transcription = this.transcription.then(async () => {
+          await this.transcribe(header, wav);
+        });
+      }
     }
     send(ws, { type: "ack", seq: header.seq });
+  }
+
+  /** Resolves once every window received so far has been through STT. */
+  settled(): Promise<void> {
+    return this.transcription;
+  }
+
+  /**
+   * Flow 2, after the ack: STT with a short overlap from the previous window, keep only this
+   * window's words, store the text. Never throws: a failure leaves the text null and is announced.
+   */
+  private async transcribe(
+    header: AudioWindowHeader,
+    wav: Uint8Array,
+  ): Promise<TimedWord[]> {
+    const pcm = parseWav(wav);
+    if (!pcm.ok) {
+      console.error(`Window ${header.seq} is not usable audio: ${pcm.error}`);
+      this.announce("stt_failed");
+      return [];
+    }
+    const previous =
+      this.previousTail?.seq === header.seq - 1 ? this.previousTail.pcm : null;
+    const overlap =
+      previous === null
+        ? { data: new Uint8Array(0) }
+        : tail(previous, STT_OVERLAP_MS);
+    const overlapMs = durationMs(overlap);
+    this.previousTail = { seq: header.seq, pcm: pcm.value };
+    try {
+      const words = await this.speechToText({
+        wav: encodeWav(concat(overlap, pcm.value)),
+        initialPrompt: this.previousText(header.seq),
+      });
+      const kept = wordsInWindow(words, overlapMs, header);
+      this.ctx.storage.sql.exec(
+        "UPDATE windows SET text = ?, overlap_ms = ? WHERE seq = ?",
+        joinWords(kept),
+        overlapMs,
+        header.seq,
+      );
+      return kept;
+    } catch (error) {
+      console.error(`STT failed for window ${header.seq}`, error);
+      this.announce("stt_failed");
+      return [];
+    }
+  }
+
+  private previousText(seq: number): string | null {
+    const row = this.ctx.storage.sql
+      .exec<{ text: string | null }>(
+        "SELECT text FROM windows WHERE seq = ?",
+        seq - 1,
+      )
+      .toArray()[0];
+    const text = row?.text ?? null;
+    return text === null || text === "" ? null : lastSentence(text);
+  }
+
+  /** Sends `degraded` to the live socket, once per reason. */
+  private announce(reason: DegradedReason): void {
+    if (this.degradedSent.has(reason)) return;
+    this.degradedSent.add(reason);
+    for (const ws of this.ctx.getWebSockets())
+      send(ws, { type: "degraded", reason });
   }
 
   /** Flow 5: the user confirmed Stop. */
