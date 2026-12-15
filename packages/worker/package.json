@@ -5,7 +5,8 @@
   "scripts": {
     "types": "wrangler types --strict-vars=false",
     "typecheck": "wrangler types --check --strict-vars=false && tsc -p . && tsc -p test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:reset": "node -e \"require('node:fs').rmSync('.wrangler/state', { recursive: true, force: true }); console.log('Local dev data deleted (.wrangler/state).')\""
   },
   "dependencies": {
     "@rearview/shared": "*",

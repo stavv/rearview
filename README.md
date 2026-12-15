@@ -101,6 +101,16 @@ npm run dev -w @rearview/client
 
 Open http://localhost:5173 on your computer. A phone needs HTTPS for the mic, so test phones against the deployed Worker.
 
+### Reset local data
+
+`wrangler dev` keeps local stops, audio and summaries in `packages/worker/.wrangler/state`. To start clean, for example after the summary format changes, stop `wrangler dev` first, then run:
+
+```bash
+npm run dev:reset
+```
+
+This deletes only local dev data. The deployed Worker is not touched.
+
 ## Tests and CI
 
 ```bash

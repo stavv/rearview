@@ -8,7 +8,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "biome check .",
-    "lint:fix": "biome check --write ."
+    "lint:fix": "biome check --write .",
+    "dev:reset": "npm run dev:reset -w @rearview/worker"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
