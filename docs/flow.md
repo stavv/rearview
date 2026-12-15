@@ -124,12 +124,12 @@ sequenceDiagram
     D-->>F: rows
     F->>L: step "summarize": timeline, questions, answers, possible issues (cite timestamps)
     L-->>F: summary
-    F->>D: step "persist": save summary, mark closed
+    F->>D: step "persist": save summary (an older revision never replaces a newer one)
     C->>D: GET /api/encounters/{id}/summary
     D-->>C: summary
 ```
 
-Each step is named and idempotent: a retry never writes the summary twice or closes the encounter twice.
+Each step is named and idempotent: a retry never writes the summary twice. The DO closes the encounter itself when `end` arrives. The timeline comes from the log, not from the LLM; if the "summarize" step still fails after its retries, the summary is saved with the timeline and `written: false`.
 
 ## 6. Connection lost, or the client is gone
 

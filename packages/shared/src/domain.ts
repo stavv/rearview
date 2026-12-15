@@ -31,6 +31,11 @@ export interface EncounterSummary {
   /** True when the encounter was `interrupted` (the summary covers only what reached the server). */
   partial: boolean;
   timeline: SummaryLine[];
+  /**
+   * False when the LLM couldn't write the lists below (they are then empty).
+   * The timeline and the audio are complete either way.
+   */
+  written: boolean;
   questionsAsked: string[];
   answersGiven: string[];
   possibleIssues: string[];

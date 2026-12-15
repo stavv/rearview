@@ -4,6 +4,7 @@ import {
   type DegradedReason,
   decodeAudioFrame,
   type EncounterStatus,
+  type EncounterSummary,
   parseClientTextMessage,
   type ServerMessage,
   TICKET_PARAM,
@@ -18,6 +19,7 @@ import { audioKey, interruptTimeoutMs, summaryInstanceId } from "./config";
 import { loadCorpus } from "./corpora";
 import { type Corpus, retrieve } from "./corpus";
 import { type SpeechToText, workersAiSpeechToText } from "./stt";
+import type { LogRow } from "./summarize";
 import {
   advanceTurns,
   joinWords,
@@ -54,6 +56,18 @@ export const CLOSE_REPLACED = 4000;
 
 /** Close code when a window couldn't be stored: the client reconnects and resends it. */
 export const CLOSE_STORAGE_FAILED = 1011;
+
+/** What the summary Workflow reads. */
+export interface EncounterLog {
+  status: EncounterStatus;
+  rows: LogRow[];
+}
+
+const SPEAKERS: readonly LogRow["speaker"][] = [
+  "user",
+  "officer",
+  "unattributed",
+];
 
 export type OpenResult =
   | { ok: true; ticket: string; created: boolean }
@@ -130,6 +144,12 @@ export class EncounterSession extends DurableObject<Env> {
         needs_summary INTEGER NOT NULL DEFAULT 0,
         summary_revision INTEGER NOT NULL DEFAULT 0,
         started_revision INTEGER NOT NULL DEFAULT 0
+      );
+      -- The newest summary only; an older revision never overwrites a newer one.
+      CREATE TABLE IF NOT EXISTS summary (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        revision INTEGER NOT NULL,
+        json TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS tickets (
         ticket TEXT PRIMARY KEY,
@@ -280,6 +300,58 @@ export class EncounterSession extends DurableObject<Env> {
       }
     }
     send(ws, { type: "ack", seq: header.seq });
+  }
+
+  /**
+   * The log for summary `revision`, after pending STT has finished; null when a newer revision
+   * was requested since (that run covers this one).
+   */
+  async getLog(revision: number): Promise<EncounterLog | null> {
+    await this.settled();
+    const encounter = this.requireEncounter();
+    if (revision < encounter.summary_revision) return null;
+    const rows = this.ctx.storage.sql
+      .exec<{
+        seq: number;
+        t_start_ms: number;
+        speaker: string;
+        text: string | null;
+      }>("SELECT seq, t_start_ms, speaker, text FROM windows ORDER BY seq")
+      .toArray()
+      .map((row) => {
+        const speaker = SPEAKERS.find((s) => s === row.speaker);
+        if (speaker === undefined)
+          throw new Error(`Unknown speaker "${row.speaker}"`);
+        return {
+          seq: row.seq,
+          tStartMs: row.t_start_ms,
+          speaker,
+          text: row.text,
+        };
+      });
+    return { status: toStatus(encounter.status), rows };
+  }
+
+  /** Stores a summary unless a newer revision is already stored. Safe to repeat. */
+  async saveSummary(summary: EncounterSummary): Promise<void> {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO summary (id, revision, json) VALUES (1, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET revision = excluded.revision, json = excluded.json
+       WHERE excluded.revision >= summary.revision`,
+      summary.revision,
+      JSON.stringify(summary),
+    );
+  }
+
+  /** The newest stored summary, or null while none is ready. */
+  getSummary(): EncounterSummary | null {
+    const row = this.ctx.storage.sql
+      .exec<{ json: string }>("SELECT json FROM summary")
+      .toArray()[0];
+    // Written only by saveSummary from a typed EncounterSummary.
+    return row === undefined
+      ? null
+      : (JSON.parse(row.json) as EncounterSummary);
   }
 
   /** Resolves once every window received so far has been through STT and coaching. */
