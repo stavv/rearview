@@ -142,6 +142,30 @@ describe("vectorFinder", () => {
     expect(await find(TEST_CORPUS, "anything")).toEqual([]);
   });
 
+  it("skips another jurisdiction's vector without calling the index stale", async () => {
+    const warnings: unknown[] = [];
+    const warn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    try {
+      const find = vectorFinder(
+        embedding,
+        "m",
+        fakeIndex([
+          { id: "other:documents", score: 0.9 },
+          { id: "test:removed", score: 0.9 },
+        ]),
+        options,
+      );
+      expect(await find(TEST_CORPUS, "anything")).toEqual([]);
+    } finally {
+      console.warn = warn;
+    }
+    // Only the stale "test:removed" is reported.
+    expect(warnings).toHaveLength(1);
+  });
+
   it("uses the keyword lookup when embedding fails", async () => {
     const find = vectorFinder(
       async () => {
