@@ -22,7 +22,10 @@ export const routes = {
   settingsSignature: "#/settings/signature",
 };
 
-/** Unknown hashes go Home. */
+/**
+ * Unknown hashes go Home. That includes the old `#/account/signature` and `#/account/voice`,
+ * on purpose: both screens are reached only from in-app links, and Settings is one tap away.
+ */
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const [first, second, ...rest] = parts;
