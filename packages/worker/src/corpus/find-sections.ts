@@ -55,6 +55,8 @@ export function vectorFinder(
     for (const match of matches) {
       if (match.score < options.minScore) continue;
       const id = sectionIdOf(match.id, corpus.jurisdiction);
+      // Another jurisdiction's vector (the query filter should prevent it): not a stale index.
+      if (id === null) continue;
       const section = corpus.sections.find((s) => s.id === id);
       if (section === undefined) {
         // The index is older than the corpus: re-run the indexing script.
@@ -75,6 +77,8 @@ export function vectorFinder(
       );
     });
     try {
+      // A timed-out lookup is not cancelled. Its embedding call (a few Neurons) has usually run
+      // by then, since the slow part is the Vectorize query, so it is spent either way.
       const byMeaning = await Promise.race([lookup(corpus, turnText), timeout]);
       const byKeyword = retrieve(corpus, turnText, options.topK).filter(
         (section) => !byMeaning.includes(section),
