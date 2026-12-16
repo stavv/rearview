@@ -14,7 +14,8 @@ export const routes = {
     `#/stops/${encodeURIComponent(encounterId)}`,
   account: "#/account",
   settings: "#/settings",
-  voice: "#/account/voice",
+  /** Coaching voice: kept for a future native app; nothing links to it in the web app. */
+  voice: "#/settings/voice",
   /** Recording the voice signature during setup (after sign-in, or from the locked Home). */
   signature: "#/signature",
   /** The same screen opened from Settings, with a way back. */
@@ -31,7 +32,7 @@ export function parseRoute(hash: string): Route {
   }
   if (first === "account" && second === undefined) return { name: "account" };
   if (first === "settings" && second === undefined) return { name: "settings" };
-  if (first === "account" && second === "voice" && rest.length === 0) {
+  if (first === "settings" && second === "voice" && rest.length === 0) {
     return { name: "voice" };
   }
   if (first === "signature" && second === undefined) {

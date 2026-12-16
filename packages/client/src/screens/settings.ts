@@ -53,19 +53,17 @@ function group(label: string, ...rows: HTMLElement[]): HTMLElement {
   );
 }
 
-const COVERT_HINT = {
-  on: "Stop looks like a music player. Lines show as short notes.",
-  off: "Latest line shows in big text until the next one.",
-};
+/** What the "Covert mode" setting does, for the hint under the switch. */
+export function covertHint(on: boolean): string {
+  return on
+    ? "Stop looks like a music player. Lines show as short notes."
+    : "Latest line shows in big text until the next one.";
+}
 
 /** The "Covert mode" switch, saved on the device; the hint says what each setting does. */
 function covertModeRow(): HTMLElement {
   const on = isCovertMode(localStorage);
-  const hint = h(
-    "span",
-    { class: "muted small" },
-    on ? COVERT_HINT.on : COVERT_HINT.off,
-  );
+  const hint = h("span", { class: "muted small" }, covertHint(on));
   const toggle = h("input", {
     type: "checkbox",
     role: "switch",
@@ -75,7 +73,7 @@ function covertModeRow(): HTMLElement {
   });
   toggle.addEventListener("change", () => {
     setCovertMode(localStorage, toggle.checked);
-    hint.textContent = toggle.checked ? COVERT_HINT.on : COVERT_HINT.off;
+    hint.textContent = covertHint(toggle.checked);
   });
   return h(
     "label",

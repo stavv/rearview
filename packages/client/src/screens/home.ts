@@ -129,10 +129,15 @@ export function homeScreen({
  * Where to put the phone. The web app never speaks during a stop, so the user has to see the
  * screen; the text follows Covert mode (short notes, or big text).
  */
-function placementTip(): HTMLElement {
-  const text = isCovertMode(localStorage)
+/** Where to put the phone, which depends on how coaching shows (Covert mode). */
+export function placementTipText(covert: boolean): string {
+  return covert
     ? "Put the phone where you can glance at it. Coaching shows as short notes."
     : "Put the phone in a mount you can see. Coaching shows in big text.";
+}
+
+function placementTip(): HTMLElement {
+  const text = placementTipText(isCovertMode(localStorage));
   return h(
     "p",
     { class: "tip", role: "note" },

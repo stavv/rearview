@@ -77,7 +77,12 @@ function profileCard(user: User): HTMLElement {
 /** "Ada Lovelace" → "AL"; "ada@example.com" → "A". */
 export function initials(name: string): string {
   const words = name.split(/[\s@.]+/).filter(Boolean);
-  const first = words[0]?.[0] ?? "";
-  const last = name.includes("@") ? "" : (words[1]?.[0] ?? "");
+  const first = firstChar(words[0]);
+  const last = name.includes("@") ? "" : firstChar(words[1]);
   return `${first}${last}`.toUpperCase();
+}
+
+/** Whole code point, so a name starting with an emoji doesn't give half a surrogate pair. */
+function firstChar(word: string | undefined): string {
+  return Array.from(word ?? "")[0] ?? "";
 }

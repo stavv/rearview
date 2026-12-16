@@ -8,6 +8,7 @@ describe("initials", () => {
     ["Ada King Lovelace", "AK"],
     ["ada@example.com", "A"],
     ["", ""],
+    ["😀 Ada", "😀A"],
   ])("%j → %j", (name, expected) => {
     expect(initials(name)).toBe(expected);
   });
