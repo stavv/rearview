@@ -116,7 +116,7 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 - Called once per speaking turn: labels speakers from context and returns a 1–2 sentence coaching line with a corpus citation, or nothing.
 - Writes the summary in the background job.
 
-*v1:* dev `@cf/meta/llama-3.1-8b-instruct`, to save quota; demo `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Check the exact ID and that it is on the Free plan in the Workers AI model catalog: some models became paid-only in 2026. Per-turn output uses JSON mode (`response_format` with a JSON Schema), listed for both models (not for the 8B `-fast` variant); no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and no coaching line is spoken.
+*v1:* dev `@cf/meta/llama-3.1-8b-instruct`, to save quota; demo `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Check the exact ID and that it is on the Free plan in the Workers AI model catalog: some models became paid-only in 2026. Per-turn output uses JSON mode (`response_format` with a JSON Schema), listed for both models (not for the 8B `-fast` variant); no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and that turn gets no coaching line. The server sends `degraded`, and the phone gives the one static safe line ("Coaching is unavailable. Rearview is still recording. Stay calm and keep your hands visible."), once per kind of failure.
 
 ### Blob storage: the audio archive
 - Non-overlapping windows at `encounters/{id}/{seq}.wav`; concatenated, they are the full stop.

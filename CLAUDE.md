@@ -18,7 +18,7 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 - **v1 scope: New York City, traffic stops only.** Rights come from three levels (federal, NY State, NYC), and each corpus section is tagged with its level and source. Adding a jurisdiction means adding content, with no code changes.
 - **Hands-free:** a tap on Start, a confirmed Stop, and nothing in between. No text input.
 - **Never lose what was recorded.** Audio stays on the phone until the server confirms it is stored. A stop that goes silent closes as `interrupted` and is still summarized; late audio is still stored.
-- **Fail loudly, keep recording.** If STT, the LLM or the AI quota fails, keep archiving audio and speak one static safe line.
+- **Keep recording when AI fails.** If STT, the LLM or the AI quota fails, keep archiving audio and give the user one static safe line, once per kind of failure.
 - **Never guess who spoke.** Unclear lines are `unattributed`.
 - **Recording is always on.** Recording legality is out of scope (README limitations, one line).
 
