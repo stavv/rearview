@@ -43,6 +43,8 @@ export const ICONS = {
   previous:
     '<svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6h2v12H6z" fill="currentColor"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM16 6h2v12h-2z" fill="currentColor"/></svg>',
+  phone:
+    '<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 18h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   earbud:
     '<svg viewBox="0 0 24 24"><path d="M9 18a3 3 0 0 1-3-3V9a6 6 0 0 1 12 0v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 12h1a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 } as const;

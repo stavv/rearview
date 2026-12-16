@@ -1,4 +1,5 @@
 import { JURISDICTION } from "../jurisdiction";
+import { isCovertMode } from "../recording/covert-mode";
 import { routes } from "../router";
 import { isStandalone } from "../standalone";
 import { disclaimer, h, ICONS, icon, type Screen } from "../ui/dom";
@@ -74,6 +75,7 @@ export function homeScreen({
       "nav",
       { class: "card" },
       h("a", { href: routes.stops }, "Stops"),
+      h("a", { href: routes.settings }, "Settings"),
       h("a", { href: routes.account }, "Account"),
     ),
   );
@@ -88,13 +90,7 @@ export function homeScreen({
         h("h1", { class: "brand" }, "Rearview"),
         menu,
       ),
-      signatureMissing
-        ? null
-        : h(
-            "p",
-            { class: "tip", role: "note" },
-            "Use one earbud so only you hear Rearview. Not the phone speaker or the car audio.",
-          ),
+      signatureMissing ? null : placementTip(),
       start,
       signatureMissing
         ? h(
@@ -127,6 +123,26 @@ export function homeScreen({
       disclaimer(),
     ),
   };
+}
+
+/**
+ * Where to put the phone. The web app never speaks during a stop, so the user has to see the
+ * screen; the text follows Covert mode (short notes, or big text).
+ */
+export function placementTipText(covert: boolean): string {
+  return covert
+    ? "Put the phone where you can glance at it. Coaching shows as short notes."
+    : "Put the phone in a mount you can see. Coaching shows in big text.";
+}
+
+function placementTip(): HTMLElement {
+  const text = placementTipText(isCovertMode(localStorage));
+  return h(
+    "p",
+    { class: "tip", role: "note" },
+    icon(ICONS.phone, "icon accent"),
+    h("span", {}, text),
+  );
 }
 
 /** Says "Mic blocked" when the browser already knows it will refuse. */

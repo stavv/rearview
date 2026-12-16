@@ -8,11 +8,11 @@ import { h, header, type Screen } from "../ui/dom";
 /*
  * Records the voice signature: the user reads one fixed phrase, the server checks it holds the
  * phrase, and only then is it saved on this phone. Opened in setup (after sign-in, or from the
- * locked Home) or from Account, where an old signature stays until a new one is saved.
+ * locked Home) or from Settings, where an old signature stays until a new one is saved.
  */
 
 export interface SignatureProps {
-  mode: "setup" | "account";
+  mode: "setup" | "settings";
   /** The signature already on this phone, if any. */
   existing: VoiceSignature | null;
   /** Asks the server; rejects when it can't be reached or fails (ApiError 429: daily AI limit). */
@@ -177,9 +177,9 @@ export function signatureScreen({
     "a",
     {
       class: "primary wide sig-done",
-      href: mode === "account" ? routes.account : routes.home,
+      href: mode === "settings" ? routes.settings : routes.home,
     },
-    mode === "account" ? "Done" : "Continue",
+    mode === "settings" ? "Done" : "Continue",
   );
   const retryCheck = h(
     "button",
@@ -361,7 +361,7 @@ export function signatureScreen({
       { class: "screen signature" },
       header(
         "Voice signature",
-        mode === "account" ? routes.account : undefined,
+        mode === "settings" ? routes.settings : undefined,
       ),
       intro,
       why,

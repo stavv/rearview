@@ -8,7 +8,7 @@ import type { Utterance } from "./alerts";
  * the coach's, is shown on screen and logged instead. A coaching voice needs a native app.
  */
 
-/** Always true in the web app; the Account switch can't turn it off. */
+/** Always true in the web app; the Settings switch can't turn it off. */
 export const COACHING_ON_SCREEN = true;
 
 /** A line Rearview says on its own (start, heartbeat, connection). */
