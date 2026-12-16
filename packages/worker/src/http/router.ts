@@ -53,7 +53,11 @@ export async function handleRequest(
         (model, inputs) => env.AI.run(model, inputs),
         env.STT_MODEL,
       ),
-      () => env.USER_ACCOUNT.getByName(user.uid).takeSignatureCheck(),
+      {
+        take: () => env.USER_ACCOUNT.getByName(user.uid).takeSignatureCheck(),
+        giveBack: () =>
+          env.USER_ACCOUNT.getByName(user.uid).giveBackSignatureCheck(),
+      },
     );
   }
 

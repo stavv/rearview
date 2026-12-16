@@ -31,6 +31,14 @@ async function readSignature(request: Request): Promise<SignatureBody> {
   return { bytes, pcm: parsed.value };
 }
 
+/** The user's daily signature checks (the UserAccount DO in production). */
+export interface DailyChecks {
+  /** Counts one check for today; false when today's checks are used up. */
+  take(): Promise<boolean>;
+  /** Returns a check whose speech-to-text call failed, so the user can try again. */
+  giveBack(): Promise<void>;
+}
+
 /** The whole body, or null as soon as it passes `max` bytes. */
 async function readAtMost(
   body: ReadableStream<Uint8Array> | null,
@@ -62,13 +70,12 @@ async function readAtMost(
 /**
  * POST: checks that a recording holds the phrase. Stores nothing: the signature stays on the
  * phone. Too short or too quiet is answered without calling speech-to-text. 429 when the
- * user has used today's checks (`takeCheck` says no), or the daily Workers AI allocation is
- * used up.
+ * user has used today's checks, or the daily Workers AI allocation is used up.
  */
 export async function checkSignature(
   request: Request,
   speechToText: SpeechToText,
-  takeCheck: () => Promise<boolean>,
+  checks: DailyChecks,
 ): Promise<Response> {
   const body = await readSignature(request);
   if ("response" in body) return body.response;
@@ -78,7 +85,7 @@ export async function checkSignature(
   };
   if (isTooQuiet(body.pcm)) return answer("quiet");
   // Counted only here, where speech-to-text is about to cost quota.
-  if (!(await takeCheck())) return error("Daily check limit reached", 429);
+  if (!(await checks.take())) return error("Daily check limit reached", 429);
   let heard: string;
   try {
     // No initial prompt: giving Whisper the phrase would make it "hear" the phrase.
@@ -87,6 +94,8 @@ export async function checkSignature(
     );
   } catch (cause) {
     console.error("Voice signature check: speech-to-text failed", cause);
+    // The user didn't get an answer, so the failed call doesn't count against them.
+    await checks.giveBack();
     // 429 lets the phone say "try later" instead of blaming the connection.
     return classifyAiError(cause).reason === "quota"
       ? error("Daily AI limit reached", 429)
