@@ -64,6 +64,14 @@ export class UserAccount extends DurableObject<Env> {
     return true;
   }
 
+  /** Undoes one of today's checks (its speech-to-text call failed). */
+  giveBackSignatureCheck(nowMs: number = Date.now()): void {
+    this.ctx.storage.sql.exec(
+      "UPDATE signature_checks SET count = count - 1 WHERE day = ? AND count > 0",
+      new Date(nowMs).toISOString().slice(0, 10),
+    );
+  }
+
   /** Every stop, for account deletion (no limit). */
   allStopIds(): string[] {
     return this.ctx.storage.sql

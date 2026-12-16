@@ -8,7 +8,10 @@ import { SIGNATURE_CHECKS_PER_DAY } from "../../src/account/user-account";
 import { encodeWav } from "../../src/audio/wav";
 import { signatureKey } from "../../src/config";
 import { handleRequest } from "../../src/http/router";
-import { checkSignature } from "../../src/http/routes/signature";
+import {
+  checkSignature,
+  type DailyChecks,
+} from "../../src/http/routes/signature";
 import type { SpeechToText } from "../../src/speech/whisper";
 import { tone } from "../fixtures/audio";
 import { signToken, testAuth } from "../fixtures/tokens";
@@ -22,9 +25,21 @@ function checkRequest(wav: Uint8Array): Request {
   });
 }
 
+/** Daily checks with `left` remaining, counting what is given back. */
+function dailyChecks(left: number): DailyChecks & { givenBack: () => number } {
+  let givenBack = 0;
+  return {
+    take: async () => left-- > 0,
+    giveBack: async () => {
+      givenBack++;
+    },
+    givenBack: () => givenBack,
+  };
+}
+
 /** The route with a user who has checks left today. */
 function check(request: Request, stt: SpeechToText): Promise<Response> {
-  return checkSignature(request, stt, async () => true);
+  return checkSignature(request, stt, dailyChecks(5));
 }
 
 /** STT that hears `text` as one word, and counts its calls. */
@@ -85,12 +100,18 @@ describe("POST /api/signature/check", () => {
     expect(short.calls()).toBe(0);
   });
 
-  it("answers 502 when speech-to-text fails, so the phone can try again", async () => {
+  it("answers 502 when speech-to-text fails, and gives the check back", async () => {
     const failing: SpeechToText = async () => {
       throw new Error("3040: capacity");
     };
-    const response = await check(checkRequest(speech), failing);
+    const checks = dailyChecks(5);
+    const response = await checkSignature(
+      checkRequest(speech),
+      failing,
+      checks,
+    );
     expect(response.status).toBe(502);
+    expect(checks.givenBack()).toBe(1);
   });
 
   it("answers 429 when the daily AI allocation is used up", async () => {
@@ -116,7 +137,7 @@ describe("POST /api/signature/check", () => {
     const response = await checkSignature(
       checkRequest(speech),
       stt,
-      async () => false,
+      dailyChecks(0),
     );
     expect(response.status).toBe(429);
     expect(calls()).toBe(0);
@@ -167,6 +188,18 @@ describe("UserAccount.takeSignatureCheck", () => {
     expect(await account.takeSignatureCheck(day)).toBe(false);
     const nextDay = Date.UTC(2026, 11, 17, 0, 1);
     expect(await account.takeSignatureCheck(nextDay)).toBe(true);
+  });
+
+  it("lets a check given back be used again", async () => {
+    const account = env.USER_ACCOUNT.getByName(`user-${crypto.randomUUID()}`);
+    const day = Date.UTC(2026, 11, 16, 12, 0);
+    await account.giveBackSignatureCheck(day); // nothing to give back: stays at 0
+    for (let i = 0; i < SIGNATURE_CHECKS_PER_DAY; i++) {
+      expect(await account.takeSignatureCheck(day)).toBe(true);
+    }
+    await account.giveBackSignatureCheck(day);
+    expect(await account.takeSignatureCheck(day)).toBe(true);
+    expect(await account.takeSignatureCheck(day)).toBe(false);
   });
 });
 

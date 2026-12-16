@@ -57,6 +57,8 @@ export class RecordingSession {
     this.link = new EncounterLink(this.encounterId, deps.api, deps.buffer, {
       onOpen: () => {
         this.monitor.socketOpened();
+        // A new connection gets a full set of retries.
+        this.signatureFailures = 0;
         this.sendSignature();
       },
       onClose: () => this.monitor.socketClosed(Date.now()),
@@ -78,9 +80,9 @@ export class RecordingSession {
 
   /**
    * Gives the stop its copy of the voice signature once the stop exists on the server (the
-   * socket is open). A failure is retried with backoff while recording, a few times; after
-   * that, on the next connection. Without it the summary still separates voices, but nobody
-   * is matched to the user by voice.
+   * socket is open). A failure is retried with backoff while recording, a few times per
+   * connection; each new connection starts again. Not sent after Stop: then the summary still
+   * separates voices, but nobody is matched to the user by voice.
    */
   private sendSignature(): void {
     if (this.signatureSent || this.signatureSending) return;
