@@ -19,11 +19,11 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
      > Put the phone in a mount you can see. Coaching shows in big text. (Covert mode off)
 
      It never blocks Start. A native app would speak into one earbud instead.
-2. Rearview starts recording, and the first thing the user gets is a calming instruction: *"Stay calm and relaxed. Rearview is listening."* (In the earbud in a native app. The web app shows it on screen, because on iPhone speech mutes the mic.) From here on the phone can sit face down. If the officer glances at the screen, it looks like a music player (with Covert mode on; with it off, the screen shows the latest line in big text).
+2. Rearview starts recording, and the first thing the user gets is a calming instruction: *"Stay calm and relaxed. Rearview is listening."* (In the earbud in a native app. The web app shows it on screen, because on iPhone speech mutes the mic.) From here on the phone stays where the user can glance at it; face down, the web app gives no coaching. If the officer glances at the screen, it looks like a music player (with Covert mode on; with it off, the screen shows the latest line in big text).
 
 ## During the stop
 
-- **The user talks only to the officer.** They never tap, look at the screen, or speak to Rearview: talking to the phone would annoy the officer and can make the stop worse.
+- **The user talks only to the officer.** They never tap or speak to Rearview, and at most glance at the screen: talking to the phone would annoy the officer and can make the stop worse.
 - **Rearview listens to everything** (officer and user) and keeps a timestamped transcript backed by the original audio.
 - **Rearview speaks only into the earbud, only to the user.** After each speaking turn it decides whether a coaching line helps. If it does, the user hears 1–2 calm sentences on what they can say or do, based on the jurisdiction's rights. If no rule fits, it stays silent rather than repeat "stay calm".
 - **The user is never left wondering whether it works:**

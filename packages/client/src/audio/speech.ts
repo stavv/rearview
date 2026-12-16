@@ -1,7 +1,7 @@
 import type { Utterance } from "../recording/alerts";
 
 /*
- * On-device text-to-speech into the earbud. The voice is picked in Account and kept on the
+ * On-device text-to-speech into the earbud. The voice is picked on the Coaching voice screen (under Settings) and kept on the
  * device.
  */
 

@@ -129,7 +129,6 @@ export function homeScreen({
  * Where to put the phone. The web app never speaks during a stop, so the user has to see the
  * screen; the text follows Covert mode (short notes, or big text).
  */
-/** Where to put the phone, which depends on how coaching shows (Covert mode). */
 export function placementTipText(covert: boolean): string {
   return covert
     ? "Put the phone where you can glance at it. Coaching shows as short notes."

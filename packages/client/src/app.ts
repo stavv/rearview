@@ -187,7 +187,7 @@ export class App {
   private async start(user: User): Promise<string | null> {
     if (!this.buffer) return STORAGE_ERROR;
     if (!this.signature) return "Record your voice signature to start.";
-    // Read once per stop: Account can't be opened while recording.
+    // Read once per stop: Settings can't be opened while recording.
     const feed = isCovertMode(localStorage) ? null : new LineFeed();
     const result = await RecordingSession.start({
       api: this.api,
