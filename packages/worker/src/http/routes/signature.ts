@@ -20,10 +20,9 @@ async function readSignature(request: Request): Promise<SignatureBody> {
   if (declared > MAX_BODY_BYTES) {
     return { response: error("Recording is too long", 413) };
   }
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > MAX_BODY_BYTES) {
-    return { response: error("Recording is too long", 413) };
-  }
+  // A chunked upload has no content-length, so stop reading at the limit instead of trusting it.
+  const bytes = await readAtMost(request.body, MAX_BODY_BYTES);
+  if (bytes === null) return { response: error("Recording is too long", 413) };
   const parsed = parseWav(bytes);
   if (!parsed.ok) return { response: error(`Bad WAV: ${parsed.error}`, 400) };
   if (durationMs(parsed.value) > SIGNATURE_MAX_MS) {
@@ -32,14 +31,44 @@ async function readSignature(request: Request): Promise<SignatureBody> {
   return { bytes, pcm: parsed.value };
 }
 
+/** The whole body, or null as soon as it passes `max` bytes. */
+async function readAtMost(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+): Promise<Uint8Array | null> {
+  if (body === null) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 /**
  * POST: checks that a recording holds the phrase. Stores nothing: the signature stays on the
  * phone. Too short or too quiet is answered without calling speech-to-text. 429 when the
- * daily Workers AI allocation is used up.
+ * user has used today's checks (`takeCheck` says no), or the daily Workers AI allocation is
+ * used up.
  */
 export async function checkSignature(
   request: Request,
   speechToText: SpeechToText,
+  takeCheck: () => Promise<boolean>,
 ): Promise<Response> {
   const body = await readSignature(request);
   if ("response" in body) return body.response;
@@ -48,6 +77,8 @@ export async function checkSignature(
     return json(response, 200);
   };
   if (isTooQuiet(body.pcm)) return answer("quiet");
+  // Counted only here, where speech-to-text is about to cost quota.
+  if (!(await takeCheck())) return error("Daily check limit reached", 429);
   let heard: string;
   try {
     // No initial prompt: giving Whisper the phrase would make it "hear" the phrase.

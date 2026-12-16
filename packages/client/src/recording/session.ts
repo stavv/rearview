@@ -2,6 +2,11 @@ import type { Api } from "../api/api";
 import { CAPTURE_RATE, Capture } from "../audio/capture";
 import { encodeWav } from "../audio/wav";
 import type { AudioWindow } from "../audio/windower";
+import {
+  backoffDelay,
+  SIGNATURE_UPLOAD_ATTEMPTS,
+  SIGNATURE_UPLOAD_BACKOFF,
+} from "../sync/backoff";
 import { EncounterLink } from "../sync/link";
 import type { LocalBuffer, StoredWindow } from "../sync/store";
 import type { ToastContent } from "../ui/toast";
@@ -45,6 +50,8 @@ export class RecordingSession {
   private stopping: Promise<void> | null = null;
   private signatureSent = false;
   private signatureSending = false;
+  private signatureFailures = 0;
+  private signatureRetry: ReturnType<typeof setTimeout> | null = null;
 
   private constructor(private readonly deps: SessionDeps) {
     this.link = new EncounterLink(this.encounterId, deps.api, deps.buffer, {
@@ -71,8 +78,9 @@ export class RecordingSession {
 
   /**
    * Gives the stop its copy of the voice signature once the stop exists on the server (the
-   * socket is open). A failure is logged and retried on the next connection; without it the
-   * summary still separates voices, but nobody is matched to the user by voice.
+   * socket is open). A failure is retried with backoff while recording, a few times; after
+   * that, on the next connection. Without it the summary still separates voices, but nobody
+   * is matched to the user by voice.
    */
   private sendSignature(): void {
     if (this.signatureSent || this.signatureSending) return;
@@ -83,14 +91,32 @@ export class RecordingSession {
         this.signatureSent = true;
       })
       .catch((error: unknown) => {
+        this.signatureFailures++;
+        const retry =
+          this.stopping === null &&
+          this.signatureFailures < SIGNATURE_UPLOAD_ATTEMPTS;
         console.error(
-          "Sending the voice signature failed; retrying on the next connection",
+          retry
+            ? "Sending the voice signature failed; retrying"
+            : "Sending the voice signature failed; retrying on the next connection",
           error,
         );
+        if (retry) this.retrySignature();
       })
       .finally(() => {
         this.signatureSending = false;
       });
+  }
+
+  private retrySignature(): void {
+    if (this.signatureRetry !== null) return;
+    this.signatureRetry = setTimeout(
+      () => {
+        this.signatureRetry = null;
+        this.sendSignature();
+      },
+      backoffDelay(this.signatureFailures - 1, SIGNATURE_UPLOAD_BACKOFF),
+    );
   }
 
   /**
@@ -149,6 +175,7 @@ export class RecordingSession {
   private async finish(): Promise<void> {
     window.removeEventListener("pagehide", this.onPageHide);
     if (this.ticker !== null) clearInterval(this.ticker);
+    if (this.signatureRetry !== null) clearTimeout(this.signatureRetry);
     const { buffer } = this.deps;
 
     try {
