@@ -1,11 +1,9 @@
 import type { User } from "firebase/auth";
-import { onVoicesChanged, selectedVoice } from "../audio/speech";
-import { JURISDICTION } from "../jurisdiction";
 import { routes } from "../router";
-import { isStandalone } from "../standalone";
 import { confirmDialog } from "../ui/confirm";
-import { h, header, ICONS, icon, type Screen } from "../ui/dom";
+import { h, header, type Screen } from "../ui/dom";
 
+/** Who you are: the Google account, sign-out and deletion. App settings live in Settings. */
 export interface AccountProps {
   user: User;
   onSignOut(): Promise<void>;
@@ -18,13 +16,6 @@ export function accountScreen({
   onSignOut,
   onDeleteAccount,
 }: AccountProps): Screen {
-  const voiceName = h("span", { class: "muted" });
-  const showVoice = () => {
-    voiceName.textContent = selectedVoice()?.name ?? "Device voice";
-  };
-  showVoice();
-  const unsubscribe = onVoicesChanged(showVoice);
-
   const signOut = h(
     "button",
     { class: "secondary wide", type: "button" },
@@ -59,36 +50,70 @@ export function accountScreen({
       "section",
       { class: "screen" },
       header("Account", routes.home),
-      h(
-        "div",
-        { class: "card rows" },
-        row("Google account", user.email ?? user.displayName ?? "Signed in"),
-        h(
-          "a",
-          { class: "row row-link", href: routes.voice },
-          h("span", {}, "Coaching voice"),
-          h("span", { class: "row-end" }, voiceName, icon(ICONS.chevron)),
-        ),
-        row("Jurisdiction", JURISDICTION.name),
-        row("On Home Screen", isStandalone() ? "Yes" : "No"),
-      ),
-      h(
-        "p",
-        { class: "muted small" },
-        `Rules for ${JURISDICTION.scenario.toLowerCase()} from ${JURISDICTION.levels}.`,
-      ),
+      profileCard(user),
       h("div", { class: "stack-lg screen-end" }, signOut, error, deleteAccount),
       confirm.el,
     ),
-    dispose: unsubscribe,
   };
 }
 
-function row(label: string, value: string): HTMLElement {
+/**
+ * The name to show: the display name, else the email, else "Signed in". An empty string counts
+ * as missing (Firebase can return "" for either). The line under it names the email only when
+ * the name isn't already the email.
+ */
+export function profileName(user: Pick<User, "displayName" | "email">): {
+  name: string;
+  isEmail: boolean;
+  detail: string;
+} {
+  if (user.displayName) {
+    const detail = user.email ? `${user.email} · Google` : "Google";
+    return { name: user.displayName, isEmail: false, detail };
+  }
+  if (user.email) return { name: user.email, isEmail: true, detail: "Google" };
+  return { name: "Signed in", isEmail: false, detail: "Google" };
+}
+
+/** Initials, name, and the email the user signed in with. */
+function profileCard(user: User): HTMLElement {
+  const { name, isEmail, detail } = profileName(user);
   return h(
     "div",
-    { class: "row" },
-    h("span", {}, label),
-    h("span", { class: "muted" }, value),
+    { class: "card profile" },
+    h(
+      "span",
+      { class: "avatar", "aria-hidden": "true" },
+      initials(name, isEmail),
+    ),
+    h(
+      "div",
+      { class: "profile-text" },
+      h("span", { class: "profile-name" }, name),
+      h("span", { class: "muted" }, detail),
+    ),
+  );
+}
+
+/** "Ada Lovelace" → "AL"; the email "ada@example.com" → "A". Words with no letter are skipped. */
+export function initials(name: string, isEmail: boolean): string {
+  const letters = name
+    .split(isEmail ? /[@.]+/ : /\s+/)
+    .map(firstLetter)
+    .filter((letter) => letter !== "");
+  const first = letters[0] ?? "";
+  const last = isEmail ? "" : (letters[1] ?? "");
+  return `${first}${last}`.toUpperCase();
+}
+
+/**
+ * The word's first letter or emoji, as a whole code point (no half surrogate pair), so
+ * "(@ada)" gives "a".
+ */
+function firstLetter(word: string): string {
+  return (
+    Array.from(word).find((char) =>
+      /\p{L}|\p{Extended_Pictographic}/u.test(char),
+    ) ?? ""
   );
 }

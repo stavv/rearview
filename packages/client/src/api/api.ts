@@ -4,7 +4,9 @@ import {
   type EncounterSummary,
   type ListStopsResponse,
   type ParseResult,
+  type SignatureCheck,
 } from "@rearview/shared";
+import { parseSignatureCheckResponse } from "./parse/signature";
 import {
   parseCreateEncounterResponse,
   parseListStopsResponse,
@@ -36,6 +38,13 @@ export interface Api {
   deleteStop(encounterId: string): Promise<void>;
   /** Deletes every stop of the user on the server. */
   deleteAccount(): Promise<void>;
+  /** Asks the server whether a recording holds the voice signature phrase. Stores nothing. */
+  checkSignature(wav: Uint8Array<ArrayBuffer>): Promise<SignatureCheck>;
+  /** Gives the stop its copy of the voice signature, for the summary. */
+  putSignature(
+    encounterId: string,
+    wav: Uint8Array<ArrayBuffer>,
+  ): Promise<void>;
 }
 
 export function createApi(
@@ -121,6 +130,25 @@ export function createApi(
     async deleteAccount() {
       await expectNoContent(
         await authedFetch(apiPaths.account(), { method: "DELETE" }),
+      );
+    },
+
+    async checkSignature(wav) {
+      const response = await authedFetch(apiPaths.signatureCheck(), {
+        method: "POST",
+        headers: { "content-type": "audio/wav" },
+        body: wav,
+      });
+      return (await readJson(response, parseSignatureCheckResponse)).result;
+    },
+
+    async putSignature(encounterId, wav) {
+      await expectNoContent(
+        await authedFetch(apiPaths.signature(encounterId), {
+          method: "PUT",
+          headers: { "content-type": "audio/wav" },
+          body: wav,
+        }),
       );
     },
   };

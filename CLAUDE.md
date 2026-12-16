@@ -12,11 +12,11 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 
 - **Speak only to the user, never to the officer.** No output aimed at the officer, no arguing, no "lawyer voice". A phone talking back can make a stop worse.
 - **Legal information, not legal advice.** A short disclaimer in the UI and README. Never claim to be a lawyer.
-- **Answer from the curated corpus only** (`content/{jurisdiction}`) and cite the section used. If the corpus doesn't cover it, say so and fall back to the universal safe lines. Never invent law.
+- **Answer from the curated corpus only** (`content/{jurisdiction}`) and cite the section used. If the corpus doesn't cover it, stay silent: no filler lines. The start line and every failure line carry the safety reminder. Never invent law.
 - **Safety first:** stay calm, keep hands visible, don't physically resist even if a search seems unlawful; challenge it later through a lawyer.
 - **Short output:** at most 1–2 sentences per turn during a live stop.
 - **v1 scope: New York City, traffic stops only.** Rights come from three levels (federal, NY State, NYC), and each corpus section is tagged with its level and source. Adding a jurisdiction means adding content, with no code changes.
-- **Hands-free:** a tap on Start, a confirmed Stop, and nothing in between. No text input.
+- **Hands-free:** a tap on Start, a confirmed Stop, and nothing in between. No text input. The web app shows coaching on screen (on iPhone, speech mutes the mic) and the user only glances at it; a native app would speak into one earbud.
 - **Never lose what was recorded.** Audio stays on the phone until the server confirms it is stored. A stop that goes silent closes as `interrupted` and is still summarized; late audio is still stored.
 - **Keep recording when AI fails.** If STT, the LLM or the AI quota fails, keep archiving audio and give the user one static safe line, once per kind of failure.
 - **Never guess who spoke.** Unclear lines are `unattributed`.
@@ -48,7 +48,7 @@ Design decisions go in these docs, not here.
 
 ## Budget
 
-Stay on the **Workers Free plan**. Workers AI's 10,000 Neurons/day is the limit that bites: use the small model in dev, keep prompts tight, cache where you can. Numbers are in [docs/architecture.md](docs/architecture.md#free-plan-limits-and-cost).
+Stay on the **Workers Free plan**. Workers AI's 10,000 Neurons/day is the limit that bites: keep prompts tight, cache where you can. Numbers are in [docs/architecture.md](docs/architecture.md#free-plan-limits-and-cost).
 
 ## Quality bar
 

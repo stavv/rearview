@@ -1,7 +1,7 @@
 import type { CoachMessage, DegradedReason } from "@rearview/shared";
 import { classifyAiError } from "../coach/errors";
 import type { Coach, CoachDecision, PastTurn } from "../coach/types";
-import { retrieve } from "../corpus/retrieve";
+import type { SectionFinder } from "../corpus/find-sections";
 import type { Corpus } from "../corpus/types";
 import { joinWords, type TimedWord } from "../speech/words";
 import { saveCoachingLine } from "./coaching-lines";
@@ -17,6 +17,7 @@ export const RECENT_TURNS = 6;
 export interface CoachingDeps {
   coach: Coach;
   corpus: Corpus;
+  findSections: SectionFinder;
 }
 
 export type CoachingOutcome =
@@ -26,7 +27,7 @@ export type CoachingOutcome =
 
 /** Asks the LLM about one ended turn. Never throws. */
 export async function decideCoaching(
-  { coach, corpus }: CoachingDeps,
+  { coach, corpus, findSections }: CoachingDeps,
   encounter: EncounterRow,
   recentTurns: PastTurn[],
   turn: TimedWord[],
@@ -45,7 +46,7 @@ export async function decideCoaching(
     decision = await coach({
       recentTurns,
       turnText: text,
-      sections: retrieve(corpus, text),
+      sections: await findSections(corpus, text),
     });
   } catch (error) {
     const failure = classifyAiError(error);

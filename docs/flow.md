@@ -13,7 +13,7 @@ sequenceDiagram
 
     Note over C: Start tapped
     C->>C: encounterId = new UUID
-    C->>C: start AudioWorklet into local buffer, Wake Lock, earbud "Stay calm and relaxed. Rearview is listening."
+    C->>C: start AudioWorklet into local buffer, Wake Lock, shows "Stay calm and relaxed. Rearview is listening."
     C->>W: POST /api/encounters/{id} (Authorization: Bearer Firebase ID token)
     W->>W: verify ID token with jose (iss, aud, exp, sub); owner = user ID
     alt token invalid or expired
@@ -29,9 +29,13 @@ sequenceDiagram
     D->>D: check ticket, burn it
     D-->>C: WebSocket open
     C->>D: send buffered windows (flow 2)
+    C->>W: PUT /api/encounters/{id}/signature (this phone's voice signature)
+    W->>D: saveSignature(owner, wav)
+    D->>D: store encounters/{id}/signature.wav in R2
+    W-->>C: 204 (a failure is retried on the next connection)
 ```
 
-Start is only shown to a signed-in user. Recording starts before any network call, so Start never waits for the server. The ticket is the only credential in the URL: it is short-lived, single-use and tied to one encounter, so it is harmless in logs. The ID token itself never goes in a URL. v1 assumes the phone has a connection at Start.
+Start is only shown to a signed-in user with a voice signature on this phone. Recording starts before any network call, so Start never waits for the server. The ticket is the only credential in the URL: it is short-lived, single-use and tied to one encounter, so it is harmless in logs. The ID token itself never goes in a URL. v1 assumes the phone has a connection at Start.
 
 ## 2. One audio window
 
@@ -66,21 +70,23 @@ If Whisper fails, the row keeps `text = null`: the audio and its hash are still 
 sequenceDiagram
     participant C as Browser client
     participant D as EncounterSession DO
-    participant K as Corpus
+    participant K as Corpus index (Vectorize)
     participant L as LLM (Workers AI)
 
     Note over D: Turn ends: ~1 s pause after speech (from word timestamps).<br/>Windows with no speech skip this.
-    opt question needs the law
-        D->>K: lookup(sections for the turn)
-        K-->>D: sections
-    end
+    D->>L: embed the turn (bge-base-en-v1.5)
+    L-->>D: vector
+    D->>K: Vectorize query (top 4, this jurisdiction)
+    K-->>D: closest section IDs
+    D->>D: map IDs to bundled sections, add missed keyword matches (max 4)
+    Note over D,K: Embedding or Vectorize fails or is slower than CORPUS_LOOKUP_TIMEOUT_MS (3 s): keyword lookup alone, logged.
     D->>L: system prompt + recent turns + new turn (+ sections)
     L-->>D: { speakers per line, coaching: text + citation | none }
     D->>D: update speaker labels (user / officer / unattributed)
     alt coaching line
         D->>D: keep the line (time, text, citation) for the summary
         D-->>C: ws: coach { text, citation }
-        C->>C: speechSynthesis → earbud, reset heartbeat timer
+        C->>C: show line (toast, or big line with Covert mode off) + log, reset heartbeat timer
     else nothing
         Note over C,D: no message, user hears nothing
     end
@@ -116,6 +122,8 @@ sequenceDiagram
     participant D as EncounterSession DO
     participant F as EncounterSummary Workflow
     participant L as LLM (Workers AI)
+    participant N as nova-3 (Workers AI)
+    participant R as R2
 
     C->>C: player's Pause button → "Stop playback?" → Stop
     C->>C: stop AudioWorklet, flush local buffer, release Wake Lock
@@ -123,12 +131,22 @@ sequenceDiagram
     D->>F: create(id: {encounterId}-r1)
     F->>D: step "load-log": get log
     D-->>F: windows, words with times, coaching lines
-    F->>F: cut words into short pieces (pauses, sentence ends)
-    loop each batch of 80 pieces
-        F->>L: step "conversation-n": numbered pieces
-        L-->>F: lines: last piece + speaker each
+    F->>R: step "speakers": read the signature and each window
+    F->>N: one WAV: signature + 1 s silence + windows in time order (diarize)
+    N-->>F: a voice number per word
+    alt voices found
+        F->>F: the signature's voice = user; drop the signature's words; voice spans in stop time
+        F->>L: step "voices": what each other voice said
+        L-->>F: officer / user / unattributed per voice
+        F->>F: lines = Whisper's words, split where the voice changes or after a 1.5 s pause
+    else whole stop refused, then 5-minute parts refused too
+        F->>F: cut words into short pieces (pauses, sentence ends)
+        loop each batch of 80 pieces
+            F->>L: step "conversation-n": numbered pieces
+            L-->>F: lines: last piece + speaker each
+        end
+        F->>F: build lines from the words (text never from the LLM)
     end
-    F->>F: build lines from the words (text never from the LLM)
     F->>L: step "overview": numbered lines
     L-->>F: items: kind (question / answer / issue) + line number + text
     F->>D: step "persist": save summary (an older revision never replaces a newer one)
@@ -138,7 +156,7 @@ sequenceDiagram
 
 Each step is named and idempotent: a retry never writes the summary twice. The DO closes the encounter itself when `end` arrives.
 
-Windows are only how audio travels: a sentence can cross a window edge, or be shorter than one window. So the summary groups the stored words into real lines. The LLM only decides where each line ends and who spoke; the code builds each line's text from the words, so nothing said can be changed or invented. The code checks that the lines cover every piece once, in order. If a "conversation" step still fails after its retries, that batch is split at 1 s pauses with every line `unattributed`. A window that was never transcribed becomes one "[audio not transcribed]" line.
+Windows are only how audio travels: a sentence can cross a window edge, or be shorter than one window. So the summary builds real lines from the stored words. First it separates voices from the audio ("speakers"): one voice number per person for the whole stop, with the user found by the voice signature. A missing window becomes silence, so file times map to stop times. If the whole stop is refused, "speakers-part-n" sends 5-minute parts, each with the signature. Without voices, it groups the words with the LLM alone: The LLM only decides where each line ends and who spoke; the code builds each line's text from the words, so nothing said can be changed or invented. The code checks that the lines cover every piece once, in order. If a "conversation" step still fails after its retries, that batch is split at 1 s pauses with every line `unattributed`. A window that was never transcribed becomes one "[audio not transcribed]" line.
 
 Each overview item names a line by number, and the code takes its time from that line, so every item leads to a real moment in the audio. Items with an unknown kind or line are dropped. If the "overview" step still fails after its retries, the summary is saved with the full conversation and `written: false`.
 

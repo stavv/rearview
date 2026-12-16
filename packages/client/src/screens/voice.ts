@@ -87,7 +87,7 @@ export function voiceScreen(): Screen {
     el: h(
       "section",
       { class: "screen" },
-      header("Coaching voice", routes.account),
+      header("Coaching voice", routes.settings),
       h(
         "p",
         { class: "muted" },

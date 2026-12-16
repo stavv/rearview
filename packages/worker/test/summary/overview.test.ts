@@ -47,7 +47,7 @@ describe("overview prompt and output", () => {
     expect(() => interpretOverview(null, lines)).toThrow();
   });
 
-  it("calls the model in JSON mode, and skips it when nothing was transcribed", async () => {
+  it("calls the model without JSON mode, and skips it when nothing was transcribed", async () => {
     const calls: Record<string, unknown>[] = [];
     const run = async (
       _model: string,
@@ -61,9 +61,29 @@ describe("overview prompt and output", () => {
     expect(await writeOverview(run, "m", lines)).toEqual([
       { kind: "question", text: "License?", tMs: 0 },
     ]);
-    expect(calls[0]?.response_format).toMatchObject({ type: "json_schema" });
+    // JSON mode made Llama 3.3 answer {"items":[]}; the prompt shows the format instead.
+    expect(calls[0]?.response_format).toBeUndefined();
     const silent = lines.map((line) => ({ ...line, text: NOT_TRANSCRIBED }));
     expect(await writeOverview(run, "m", silent)).toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+
+  it("reads a reply in a code fence or already parsed", async () => {
+    const reply = '{"items":[{"kind":"issue","line":2,"text":"Ordered out."}]}';
+    const expected = [{ kind: "issue", text: "Ordered out.", tMs: 65_000 }];
+    for (const response of [
+      `\`\`\`json\n${reply}\n\`\`\``,
+      JSON.parse(reply),
+    ]) {
+      expect(
+        await writeOverview(async () => ({ response }), "m", lines),
+      ).toEqual(expected);
+    }
+  });
+
+  it("shows the answer format in the prompt", () => {
+    expect(buildOverviewMessages(lines)[0]?.content).toContain(
+      'Example answer: {"items":[',
+    );
   });
 });
