@@ -4,6 +4,7 @@ import {
   type SignatureCheckResponse,
 } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
+import { SIGNATURE_CHECKS_PER_DAY } from "../../src/account/user-account";
 import { encodeWav } from "../../src/audio/wav";
 import { signatureKey } from "../../src/config";
 import { handleRequest } from "../../src/http/router";
@@ -19,6 +20,11 @@ function checkRequest(wav: Uint8Array): Request {
     method: "POST",
     body: wav,
   });
+}
+
+/** The route with a user who has checks left today. */
+function check(request: Request, stt: SpeechToText): Promise<Response> {
+  return checkSignature(request, stt, async () => true);
 }
 
 /** STT that hears `text` as one word, and counts its calls. */
@@ -52,7 +58,7 @@ const speech = encodeWav(tone(12_000, 0.2));
 describe("POST /api/signature/check", () => {
   it("accepts a recording that holds the phrase", async () => {
     const { stt } = hearing(SIGNATURE_PHRASE);
-    const response = await checkSignature(checkRequest(speech), stt);
+    const response = await check(checkRequest(speech), stt);
     expect(response.status).toBe(200);
     expect(await response.json<SignatureCheckResponse>()).toEqual({
       result: "accepted",
@@ -61,7 +67,7 @@ describe("POST /api/signature/check", () => {
 
   it("answers unclear when too little of the phrase was heard", async () => {
     const { stt } = hearing("Hello officer");
-    const response = await checkSignature(checkRequest(speech), stt);
+    const response = await check(checkRequest(speech), stt);
     expect(await response.json<SignatureCheckResponse>()).toEqual({
       result: "unclear",
     });
@@ -69,7 +75,7 @@ describe("POST /api/signature/check", () => {
 
   it("answers quiet without calling speech-to-text", async () => {
     const short = hearing(SIGNATURE_PHRASE);
-    const response = await checkSignature(
+    const response = await check(
       checkRequest(encodeWav(tone(2000, 0.2))),
       short.stt,
     );
@@ -83,7 +89,7 @@ describe("POST /api/signature/check", () => {
     const failing: SpeechToText = async () => {
       throw new Error("3040: capacity");
     };
-    const response = await checkSignature(checkRequest(speech), failing);
+    const response = await check(checkRequest(speech), failing);
     expect(response.status).toBe(502);
   });
 
@@ -93,22 +99,50 @@ describe("POST /api/signature/check", () => {
         "4006: you have used up your daily free allocation of 10,000 neurons",
       );
     };
-    const response = await checkSignature(checkRequest(speech), overQuota);
+    const response = await check(checkRequest(speech), overQuota);
     expect(response.status).toBe(429);
   });
 
   it("refuses a body that isn't 16 kHz mono WAV, and one that is too long", async () => {
     const { stt } = hearing(SIGNATURE_PHRASE);
-    const bad = await checkSignature(
-      checkRequest(new Uint8Array([1, 2, 3])),
-      stt,
-    );
+    const bad = await check(checkRequest(new Uint8Array([1, 2, 3])), stt);
     expect(bad.status).toBe(400);
-    const long = await checkSignature(
-      checkRequest(encodeWav(tone(31_000, 0.2))),
+    const long = await check(checkRequest(encodeWav(tone(31_000, 0.2))), stt);
+    expect(long.status).toBe(413);
+  });
+
+  it("answers 429 without calling speech-to-text when today's checks are used up", async () => {
+    const { stt, calls } = hearing(SIGNATURE_PHRASE);
+    const response = await checkSignature(
+      checkRequest(speech),
+      stt,
+      async () => false,
+    );
+    expect(response.status).toBe(429);
+    expect(calls()).toBe(0);
+  });
+
+  it("stops reading a chunked body without content-length at the size limit", async () => {
+    const { stt, calls } = hearing(SIGNATURE_PHRASE);
+    const chunk = new Uint8Array(64 * 1024);
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++;
+        controller.enqueue(chunk);
+      },
+    });
+    const response = await check(
+      new Request(`${ORIGIN}/api/signature/check`, {
+        method: "POST",
+        body: endless,
+      }),
       stt,
     );
-    expect(long.status).toBe(413);
+    expect(response.status).toBe(413);
+    expect(calls()).toBe(0);
+    // About 1 MB allowed: the reader stopped soon after, not at the end of an endless body.
+    expect(sent).toBeLessThan(40);
   });
 
   it("requires a token and POST", async () => {
@@ -120,6 +154,19 @@ describe("POST /api/signature/check", () => {
       "alice",
     );
     expect(get.status).toBe(405);
+  });
+});
+
+describe("UserAccount.takeSignatureCheck", () => {
+  it("allows the daily number of checks, then refuses until the next UTC day", async () => {
+    const account = env.USER_ACCOUNT.getByName(`user-${crypto.randomUUID()}`);
+    const day = Date.UTC(2026, 11, 16, 23, 0);
+    for (let i = 0; i < SIGNATURE_CHECKS_PER_DAY; i++) {
+      expect(await account.takeSignatureCheck(day)).toBe(true);
+    }
+    expect(await account.takeSignatureCheck(day)).toBe(false);
+    const nextDay = Date.UTC(2026, 11, 17, 0, 1);
+    expect(await account.takeSignatureCheck(nextDay)).toBe(true);
   });
 });
 

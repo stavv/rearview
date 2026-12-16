@@ -3,7 +3,9 @@ import { voicesOfPart } from "../../src/speakers/find-voices";
 import {
   buildNamingMessages,
   interpretNaming,
+  namesForOthers,
   nameVoices,
+  namingSchema,
 } from "../../src/speakers/naming";
 import { type DiarizedWord, diarizedWords } from "../../src/speakers/nova";
 import {
@@ -136,10 +138,40 @@ describe("naming voices", () => {
           ],
         },
         ["v0", "v2"],
+        namesForOthers(false),
       ),
     ).toEqual({ v0: "officer" });
-    expect(() => interpretNaming({ voices: [] }, ["v0"])).toThrow();
-    expect(() => interpretNaming({}, ["v0"])).toThrow();
+    expect(() =>
+      interpretNaming({ voices: [] }, ["v0"], namesForOthers(false)),
+    ).toThrow();
+    expect(() => interpretNaming({}, ["v0"], namesForOthers(false))).toThrow();
+  });
+
+  it("never names another voice the driver once the signature matched", () => {
+    const [system] = buildNamingMessages(samples);
+    expect(system?.content).not.toContain('"user"');
+    expect(
+      namingSchema(namesForOthers(true)).properties.voices.items.properties
+        .speaker.enum,
+    ).toEqual(["officer", "unattributed"]);
+    expect(
+      interpretNaming(
+        {
+          voices: [
+            { voice: "v0", speaker: "user" },
+            { voice: "v2", speaker: "officer" },
+          ],
+        },
+        ["v0", "v2"],
+        namesForOthers(true),
+      ),
+    ).toEqual({ v2: "officer" });
+  });
+
+  it("may name the driver from the words when no voice matched the signature", () => {
+    const unmatched = samples.filter((s) => s.voice !== "you");
+    const [system] = buildNamingMessages(unmatched);
+    expect(system?.content).toContain('"user" (the driver)');
   });
 
   it("makes no LLM call when the signature's voice is the only one", async () => {

@@ -295,12 +295,23 @@ export function signatureScreen({
       });
   });
 
+  /** Never rejects: both the Stop tap and a full recording call it without waiting. */
   async function finish(): Promise<void> {
     const current = recorder;
     if (current === null) return;
     recorder = null;
     stopTimer();
-    const wav = await current.stop();
+    let wav: Uint8Array<ArrayBuffer>;
+    try {
+      wav = await current.stop();
+    } catch (cause) {
+      console.error("Voice signature: stopping the recording failed", cause);
+      if (disposed) return;
+      error.textContent = "Recording failed. Try again.";
+      error.hidden = false;
+      show({ kind: "intro" });
+      return;
+    }
     lastWav = wav;
     await runCheck(wav);
   }
@@ -335,12 +346,7 @@ export function signatureScreen({
   }
 
   stopButton.addEventListener("click", () => {
-    finish().catch((cause: unknown) => {
-      console.error("Voice signature: stopping the recording failed", cause);
-      error.textContent = "Recording failed. Try again.";
-      error.hidden = false;
-      show({ kind: "intro" });
-    });
+    void finish();
   });
   retryCheck.addEventListener("click", () => {
     if (lastWav !== null) void runCheck(lastWav);
