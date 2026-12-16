@@ -36,7 +36,9 @@ export function interpretResponse(
       return { speaker, line: null };
     case "section": {
       // A section answer without a section ID says nothing usable: silence, not a failure.
-      if (value.section_id === undefined) return { speaker, line: null };
+      if (value.section_id === undefined || value.section_id === null) {
+        return { speaker, line: null };
+      }
       const section = sections.find((s) => s.id === value.section_id);
       if (section === undefined) {
         throw new CoachFailure(

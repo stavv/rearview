@@ -31,6 +31,17 @@ describe("interpretResponse", () => {
         sections,
       ),
     ).toEqual({ speaker: "user", line: null });
+    expect(
+      interpretResponse(
+        {
+          speaker: "user",
+          coaching: "section",
+          section_id: null,
+          text: "Stay calm.",
+        },
+        sections,
+      ),
+    ).toEqual({ speaker: "user", line: null });
   });
 
   it("cites an offered section and keeps at most two sentences", () => {
