@@ -116,7 +116,7 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 - Called once per speaking turn: labels speakers from context and returns a 1–2 sentence coaching line with a corpus citation, or nothing.
 - Writes the summary in the background job.
 
-*v1:* dev `@cf/meta/llama-3.1-8b-instruct`; demo `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (verify Free-plan availability). Per-turn output uses JSON mode (`response_format` with a JSON Schema), listed for both models; no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and no coaching line is spoken.
+*v1:* dev `@cf/meta/llama-3.1-8b-instruct`, to save quota; demo `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Check the exact ID and that it is on the Free plan in the Workers AI model catalog: some models became paid-only in 2026. Per-turn output uses JSON mode (`response_format` with a JSON Schema), listed for both models (not for the 8B `-fast` variant); no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and no coaching line is spoken.
 
 ### Blob storage: the audio archive
 - Non-overlapping windows at `encounters/{id}/{seq}.wav`; concatenated, they are the full stop.
@@ -150,10 +150,17 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 
 *v1:* dependencies `firebase` (client, auth module only) and `jose` (Worker).
 
-## Cost per minute of stop (v1, Free plan: 10,000 Neurons/day)
+## Free plan limits and cost
 
-- STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min.
-- LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
+v1 stays on the Workers Free plan unless its limits get in the way (Paid is $5/month).
+
+- **Workers AI: 10,000 Neurons/day.** This is the limit that bites. On Free it is a hard cap with no overage.
+  - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min, so about 200 min of transcription a day before any LLM calls.
+  - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
+- **Workers:** 100k requests/day, 10 ms CPU per request. Static assets are free.
+- **Durable Objects:** the Free plan supports only SQLite-backed DOs (`new_sqlite_classes`). Free with limits; hitting a limit causes errors, not charges.
+- **Workflows:** free; instance state is kept for about 3 days.
+- **R2:** free tier for storage and operations; check the limits before demo load.
 
 ## Later, not v1
 
