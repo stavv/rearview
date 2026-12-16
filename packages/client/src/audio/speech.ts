@@ -1,8 +1,9 @@
 import type { Utterance } from "../recording/alerts";
 
 /*
- * On-device text-to-speech into the earbud. The voice is picked on the Coaching voice screen (under Settings) and kept on the
- * device.
+ * On-device text-to-speech into the earbud. The voice is picked on the Coaching voice screen
+ * (`#/settings/voice`), which nothing links to while the web app never speaks; it is kept on
+ * the device.
  */
 
 const VOICE_KEY = "rearview.voiceURI";
