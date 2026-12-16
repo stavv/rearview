@@ -60,11 +60,16 @@ export function accountScreen({
 /** Initials, name, and the email the user signed in with. */
 function profileCard(user: User): HTMLElement {
   const name = user.displayName ?? user.email ?? "Signed in";
+  const isEmail = user.displayName === null && user.email !== null;
   const detail = user.email === null ? "Google" : `${user.email} · Google`;
   return h(
     "div",
     { class: "card profile" },
-    h("span", { class: "avatar", "aria-hidden": "true" }, initials(name)),
+    h(
+      "span",
+      { class: "avatar", "aria-hidden": "true" },
+      initials(name, isEmail),
+    ),
     h(
       "div",
       { class: "profile-text" },
@@ -74,15 +79,25 @@ function profileCard(user: User): HTMLElement {
   );
 }
 
-/** "Ada Lovelace" → "AL"; "ada@example.com" → "A". */
-export function initials(name: string): string {
-  const words = name.split(/[\s@.]+/).filter(Boolean);
-  const first = firstChar(words[0]);
-  const last = name.includes("@") ? "" : firstChar(words[1]);
+/** "Ada Lovelace" → "AL"; the email "ada@example.com" → "A". Words with no letter are skipped. */
+export function initials(name: string, isEmail: boolean): string {
+  const letters = name
+    .split(isEmail ? /[@.]+/ : /\s+/)
+    .map(firstLetter)
+    .filter((letter) => letter !== "");
+  const first = letters[0] ?? "";
+  const last = isEmail ? "" : (letters[1] ?? "");
   return `${first}${last}`.toUpperCase();
 }
 
-/** Whole code point, so a name starting with an emoji doesn't give half a surrogate pair. */
-function firstChar(word: string | undefined): string {
-  return Array.from(word ?? "")[0] ?? "";
+/**
+ * The word's first letter or emoji, as a whole code point (no half surrogate pair), so
+ * "(@ada)" gives "a".
+ */
+function firstLetter(word: string): string {
+  return (
+    Array.from(word).find((char) =>
+      /\p{L}|\p{Extended_Pictographic}/u.test(char),
+    ) ?? ""
+  );
 }
