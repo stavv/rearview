@@ -57,11 +57,23 @@ export function accountScreen({
   };
 }
 
+/**
+ * The name to show: the display name, else the email, else "Signed in". An empty string counts
+ * as missing (Firebase can return "" for either).
+ */
+export function profileName(user: Pick<User, "displayName" | "email">): {
+  name: string;
+  isEmail: boolean;
+} {
+  if (user.displayName) return { name: user.displayName, isEmail: false };
+  if (user.email) return { name: user.email, isEmail: true };
+  return { name: "Signed in", isEmail: false };
+}
+
 /** Initials, name, and the email the user signed in with. */
 function profileCard(user: User): HTMLElement {
-  const name = user.displayName ?? user.email ?? "Signed in";
-  const isEmail = user.displayName === null && user.email !== null;
-  const detail = user.email === null ? "Google" : `${user.email} · Google`;
+  const { name, isEmail } = profileName(user);
+  const detail = user.email ? `${user.email} · Google` : "Google";
   return h(
     "div",
     { class: "card profile" },
