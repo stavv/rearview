@@ -11,6 +11,8 @@ export const GROUPING_SCHEMA = {
   properties: {
     lines: {
       type: "array",
+      // Without it Llama 3.3 answers {"lines":[]}. A stop with audio always has a line.
+      minItems: 1,
       items: {
         type: "object",
         properties: {

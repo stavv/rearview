@@ -36,7 +36,7 @@ export interface AckMessage {
 export interface CoachMessage {
   type: "coach";
   text: string;
-  /** Null when the line is one of the universal safe lines. */
+  /** Live lines always cite a section; null only in stops from before safe lines were dropped. */
   citation: Citation | null;
 }
 
@@ -81,6 +81,11 @@ export const apiPaths = {
   /** GET: one stored audio window as audio/wav. */
   audio: (encounterId: string, seq: number): string =>
     `/api/encounters/${encounterId}/audio/${seq}`,
+  /** PUT a WAV body: this stop's copy of the voice signature (204). Deleted with the stop. */
+  signature: (encounterId: string): string =>
+    `/api/encounters/${encounterId}/signature`,
+  /** POST a WAV body: checks a voice signature recording (SignatureCheckResponse). Stores nothing. */
+  signatureCheck: (): string => "/api/signature/check",
 };
 
 /** Response of `POST /api/encounters/{id}`: a single-use ticket for opening the WebSocket. */

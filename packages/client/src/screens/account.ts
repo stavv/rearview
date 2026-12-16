@@ -1,13 +1,18 @@
 import type { User } from "firebase/auth";
-import { onVoicesChanged, selectedVoice } from "../audio/speech";
 import { JURISDICTION } from "../jurisdiction";
+import { isCovertMode, setCovertMode } from "../recording/covert-mode";
+import { COACHING_ON_SCREEN } from "../recording/line-output";
 import { routes } from "../router";
+import type { VoiceSignature } from "../signature/signature-store";
 import { isStandalone } from "../standalone";
 import { confirmDialog } from "../ui/confirm";
 import { h, header, ICONS, icon, type Screen } from "../ui/dom";
+import { noticeDialog } from "../ui/notice";
 
 export interface AccountProps {
   user: User;
+  /** This phone's voice signature, if one is recorded. */
+  signature: VoiceSignature | null;
   onSignOut(): Promise<void>;
   /** Rejects with the message to show. */
   onDeleteAccount(): Promise<void>;
@@ -15,16 +20,10 @@ export interface AccountProps {
 
 export function accountScreen({
   user,
+  signature,
   onSignOut,
   onDeleteAccount,
 }: AccountProps): Screen {
-  const voiceName = h("span", { class: "muted" });
-  const showVoice = () => {
-    voiceName.textContent = selectedVoice()?.name ?? "Device voice";
-  };
-  showVoice();
-  const unsubscribe = onVoicesChanged(showVoice);
-
   const signOut = h(
     "button",
     { class: "secondary wide", type: "button" },
@@ -40,6 +39,8 @@ export function accountScreen({
       signOut.disabled = false;
     });
   });
+
+  const onScreen = coachingOnScreenRow();
 
   const confirm = confirmDialog({
     title: "Delete your account?",
@@ -63,12 +64,9 @@ export function accountScreen({
         "div",
         { class: "card rows" },
         row("Google account", user.email ?? user.displayName ?? "Signed in"),
-        h(
-          "a",
-          { class: "row row-link", href: routes.voice },
-          h("span", {}, "Coaching voice"),
-          h("span", { class: "row-end" }, voiceName, icon(ICONS.chevron)),
-        ),
+        signatureRow(signature),
+        covertModeRow(),
+        onScreen.row,
         row("Jurisdiction", JURISDICTION.name),
         row("On Home Screen", isStandalone() ? "Yes" : "No"),
       ),
@@ -79,9 +77,89 @@ export function accountScreen({
       ),
       h("div", { class: "stack-lg screen-end" }, signOut, error, deleteAccount),
       confirm.el,
+      onScreen.dialog,
     ),
-    dispose: unsubscribe,
   };
+}
+
+const COVERT_HINT = {
+  on: "Stop looks like a music player. Lines show as short notes.",
+  off: "Latest line shows in big text until the next one.",
+};
+
+/** The "Covert mode" switch, saved on the device; the hint says what each setting does. */
+function covertModeRow(): HTMLElement {
+  const on = isCovertMode(localStorage);
+  const hint = h(
+    "span",
+    { class: "muted small" },
+    on ? COVERT_HINT.on : COVERT_HINT.off,
+  );
+  const toggle = h("input", {
+    type: "checkbox",
+    role: "switch",
+    class: "switch",
+    id: "covert-mode",
+    checked: on,
+  });
+  toggle.addEventListener("change", () => {
+    setCovertMode(localStorage, toggle.checked);
+    hint.textContent = toggle.checked ? COVERT_HINT.on : COVERT_HINT.off;
+  });
+  return h(
+    "label",
+    { class: "row", for: "covert-mode" },
+    h("span", { class: "row-label" }, h("span", {}, "Covert mode"), hint),
+    toggle,
+  );
+}
+
+/**
+ * The "Coaching on screen" switch. It is on and stays on in the web app: turning it off is
+ * refused with a short notice. Why: speaking would cut off the microphone (see line-output.ts
+ * and the README's Limitations).
+ */
+function coachingOnScreenRow(): {
+  row: HTMLElement;
+  dialog: HTMLDialogElement;
+} {
+  const notice = noticeDialog(
+    "Coaching voice is not available in the web app",
+    "For now, coaching shows on screen.",
+  );
+  const toggle = h("input", {
+    type: "checkbox",
+    role: "switch",
+    class: "switch",
+    id: "coaching-on-screen",
+    checked: COACHING_ON_SCREEN,
+  });
+  toggle.addEventListener("change", () => {
+    if (toggle.checked) return;
+    toggle.checked = true;
+    notice.open();
+  });
+  const row = h(
+    "label",
+    { class: "row", for: "coaching-on-screen" },
+    h("span", {}, "Coaching on screen"),
+    toggle,
+  );
+  return { row, dialog: notice.el };
+}
+
+/** Opens the voice signature screen; says whether one is recorded on this phone. */
+function signatureRow(signature: VoiceSignature | null): HTMLElement {
+  const value =
+    signature === null
+      ? "Not recorded"
+      : `Recorded ${new Date(signature.recordedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  return h(
+    "a",
+    { class: "row", href: routes.accountSignature },
+    h("span", {}, "Voice signature"),
+    h("span", { class: "row-end" }, value, icon(ICONS.chevron)),
+  );
 }
 
 function row(label: string, value: string): HTMLElement {

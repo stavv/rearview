@@ -8,10 +8,21 @@ export interface HomeProps {
   onStart(): Promise<string | null>;
   /** Set when the device can't buffer audio; Start is then unavailable. */
   storageError: string | null;
+  /** No voice signature on this phone: Start is locked until one is recorded. */
+  signatureMissing: boolean;
 }
 
-export function homeScreen({ onStart, storageError }: HomeProps): Screen {
-  const micStatus = h("span", {}, "Mic ready");
+export function homeScreen({
+  onStart,
+  storageError,
+  signatureMissing,
+}: HomeProps): Screen {
+  const locked = Boolean(storageError) || signatureMissing;
+  const micStatus = h(
+    "span",
+    {},
+    signatureMissing ? "No voice signature on this phone" : "Mic ready",
+  );
   const error = h("p", {
     class: "error",
     role: "alert",
@@ -21,7 +32,11 @@ export function homeScreen({ onStart, storageError }: HomeProps): Screen {
 
   const start = h(
     "button",
-    { class: "start", type: "button", disabled: Boolean(storageError) },
+    {
+      class: signatureMissing ? "start locked" : "start",
+      type: "button",
+      disabled: locked,
+    },
     "Start",
   );
   start.addEventListener("click", () => {
@@ -41,11 +56,11 @@ export function homeScreen({ onStart, storageError }: HomeProps): Screen {
         error.hidden = false;
       })
       .finally(() => {
-        start.disabled = Boolean(storageError);
+        start.disabled = locked;
       });
   });
 
-  showMicPermission(micStatus);
+  if (!signatureMissing) showMicPermission(micStatus);
 
   const menu = h(
     "details",
@@ -73,15 +88,31 @@ export function homeScreen({ onStart, storageError }: HomeProps): Screen {
         h("h1", { class: "brand" }, "Rearview"),
         menu,
       ),
-      h(
-        "p",
-        { class: "tip", role: "note" },
-        "Use one earbud so only you hear Rearview. Not the phone speaker or the car audio.",
-      ),
+      signatureMissing
+        ? null
+        : h(
+            "p",
+            { class: "tip", role: "note" },
+            "Use one earbud so only you hear Rearview. Not the phone speaker or the car audio.",
+          ),
       start,
+      signatureMissing
+        ? h(
+            "p",
+            { class: "locked-note" },
+            "Record your voice signature to start.",
+            h("br", {}),
+            h(
+              "a",
+              { class: "locked-link", href: routes.signature },
+              "Record it now",
+            ),
+          )
+        : null,
       h(
         "p",
         { class: "status" },
+        signatureMissing ? h("span", { class: "status-dot off" }) : null,
         micStatus,
         ` · ${JURISDICTION.name} · ${JURISDICTION.scenario}`,
       ),

@@ -50,6 +50,8 @@ function refusingApi(status: number): Api {
     getAudio: refuse,
     deleteStop: refuse,
     deleteAccount: refuse,
+    checkSignature: refuse,
+    putSignature: refuse,
   };
 }
 

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CoachFailure, classifyAiError } from "../../src/coach/errors";
-import { buildMessages } from "../../src/coach/prompt";
+import { buildMessages, responseSchema } from "../../src/coach/prompt";
 import {
   firstSentences,
   interpretResponse,
   responseBody,
 } from "../../src/coach/response";
-import { SAFE_LINES } from "../../src/coach/safe-lines";
 import { workersAiCoach } from "../../src/coach/workers-ai-coach";
 import { loadCorpus } from "../../src/corpus/load";
 import { parseCorpus } from "../../src/corpus/parse";
@@ -25,21 +24,13 @@ describe("interpretResponse", () => {
     });
   });
 
-  it("uses the canonical safe line, never the model's text", () => {
-    const decision = interpretResponse(
-      {
-        speaker: "user",
-        coaching: "safe_line",
-        safe_line_id: "calm",
-        text: "Something invented.",
-      },
-      sections,
-    );
-    expect(decision.line).toEqual({
-      type: "coach",
-      text: SAFE_LINES.calm,
-      citation: null,
-    });
+  it("stays silent on a section answer without a section ID", () => {
+    expect(
+      interpretResponse(
+        { speaker: "user", coaching: "section", text: "Stay calm." },
+        sections,
+      ),
+    ).toEqual({ speaker: "user", line: null });
   });
 
   it("cites an offered section and keeps at most two sentences", () => {
@@ -78,8 +69,8 @@ describe("interpretResponse", () => {
       { speaker: "officer", coaching: "section", section_id: "documents" },
     ],
     [
-      "an unknown safe line",
-      { speaker: "user", coaching: "safe_line", safe_line_id: "argue" },
+      "a safe line (no longer offered)",
+      { speaker: "user", coaching: "safe_line", safe_line_id: "calm" },
     ],
     ["an unknown speaker", { speaker: "passenger", coaching: "none" }],
     ["an unknown coaching kind", { speaker: "user", coaching: "maybe" }],
@@ -104,6 +95,21 @@ describe("prompt and helpers", () => {
       "[consent-search] Searching the car (federal, Test v. Example (fixture))",
     );
     expect(user?.content).toContain("NEW TURN:\nCan I look in your trunk?");
+  });
+
+  it("offers only silence when no section was found", () => {
+    expect(responseSchema([]).properties).toEqual({
+      speaker: { type: "string", enum: ["user", "officer", "unattributed"] },
+      coaching: { type: "string", enum: ["none"] },
+    });
+  });
+
+  it("offers only the found sections' IDs", () => {
+    const schema = responseSchema(sections);
+    expect(schema.properties.coaching.enum).toEqual(["none", "section"]);
+    expect(
+      "section_id" in schema.properties && schema.properties.section_id.enum,
+    ).toEqual(sections.map((s) => s.id));
   });
 
   it("limits sentences", () => {
@@ -150,8 +156,9 @@ describe("workersAiCoach", () => {
     }, "test-model");
     expect(await coach(request)).toEqual({ speaker: "officer", line: null });
     expect(calls[0]?.model).toBe("test-model");
-    expect(calls[0]?.inputs.response_format).toMatchObject({
+    expect(calls[0]?.inputs.response_format).toEqual({
       type: "json_schema",
+      json_schema: responseSchema(sections),
     });
   });
 

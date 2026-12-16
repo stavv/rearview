@@ -3,7 +3,6 @@ import { citationOf } from "../corpus/citation";
 import type { CorpusSection } from "../corpus/types";
 import { isRecord } from "../lib/guards";
 import { CoachFailure } from "./errors";
-import { SAFE_LINE_IDS, SAFE_LINES } from "./safe-lines";
 import type { CoachDecision } from "./types";
 
 export const SPEAKERS: readonly Speaker[] = ["user", "officer", "unattributed"];
@@ -35,16 +34,9 @@ export function interpretResponse(
   switch (value.coaching) {
     case "none":
       return { speaker, line: null };
-    case "safe_line": {
-      const id = SAFE_LINE_IDS.find((s) => s === value.safe_line_id);
-      if (id === undefined)
-        throw new CoachFailure("llm_failed", "unknown safe_line_id");
-      return {
-        speaker,
-        line: { type: "coach", text: SAFE_LINES[id], citation: null },
-      };
-    }
     case "section": {
+      // A section answer without a section ID says nothing usable: silence, not a failure.
+      if (value.section_id === undefined) return { speaker, line: null };
       const section = sections.find((s) => s.id === value.section_id);
       if (section === undefined) {
         throw new CoachFailure(

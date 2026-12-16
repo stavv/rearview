@@ -1,11 +1,13 @@
 import type { Api } from "../api/api";
 import { CAPTURE_RATE, Capture } from "../audio/capture";
-import { isSpeaking, speak, unlockSpeech } from "../audio/speech";
 import { encodeWav } from "../audio/wav";
 import type { AudioWindow } from "../audio/windower";
 import { EncounterLink } from "../sync/link";
 import type { LocalBuffer, StoredWindow } from "../sync/store";
+import type { ToastContent } from "../ui/toast";
 import { AlertMonitor, LINES, type Utterance } from "./alerts";
+import type { TimedLine } from "./line-feed";
+import { appLine, coachLine, degradedLine, logEntry } from "./line-output";
 import { WakeLockKeeper } from "./wake-lock";
 
 /** How long Stop waits for the last acks before sending `end`. */
@@ -18,6 +20,10 @@ export interface SessionDeps {
   api: Api;
   buffer: LocalBuffer;
   ownerUid: string;
+  /** This phone's voice signature (WAV). The stop gets a copy so its summary can find the user's voice. */
+  signature: Uint8Array<ArrayBuffer>;
+  /** Where lines go: toasts in covert mode, the coaching screen otherwise. */
+  showLine(line: TimedLine): void;
 }
 
 export type StartResult =
@@ -37,18 +43,25 @@ export class RecordingSession {
   private readonly saves = new Set<Promise<void>>();
   private ticker: ReturnType<typeof setInterval> | null = null;
   private stopping: Promise<void> | null = null;
+  private signatureSent = false;
+  private signatureSending = false;
 
   private constructor(private readonly deps: SessionDeps) {
     this.link = new EncounterLink(this.encounterId, deps.api, deps.buffer, {
-      onOpen: () => this.monitor.socketOpened(),
+      onOpen: () => {
+        this.monitor.socketOpened();
+        this.sendSignature();
+      },
       onClose: () => this.monitor.socketClosed(Date.now()),
       onAck: (seq) => this.monitor.acked(seq, Date.now()),
       onCoach: (message) => {
         this.monitor.spoke(Date.now());
-        speak({ text: message.text, quiet: false });
+        this.show(coachLine(message));
       },
-      onDegraded: (reason) =>
-        this.say(this.monitor.degraded(reason, Date.now())),
+      onDegraded: (reason) => {
+        const line = this.monitor.degraded(reason, Date.now());
+        if (line) this.show(degradedLine(line, reason));
+      },
       onFatal: (error) => {
         // The monitor announces the lost connection; the audio stays on the device.
         console.error("Live connection refused", error);
@@ -57,11 +70,34 @@ export class RecordingSession {
   }
 
   /**
-   * Call synchronously from the Start tap: speech and the audio context must begin inside the
-   * user gesture. Fails only when the mic can't be opened.
+   * Gives the stop its copy of the voice signature once the stop exists on the server (the
+   * socket is open). A failure is logged and retried on the next connection; without it the
+   * summary still separates voices, but nobody is matched to the user by voice.
+   */
+  private sendSignature(): void {
+    if (this.signatureSent || this.signatureSending) return;
+    this.signatureSending = true;
+    this.deps.api
+      .putSignature(this.encounterId, this.deps.signature)
+      .then(() => {
+        this.signatureSent = true;
+      })
+      .catch((error: unknown) => {
+        console.error(
+          "Sending the voice signature failed; retrying on the next connection",
+          error,
+        );
+      })
+      .finally(() => {
+        this.signatureSending = false;
+      });
+  }
+
+  /**
+   * Call synchronously from the Start tap: the audio context must begin inside the user
+   * gesture. Fails only when the mic can't be opened.
    */
   static async start(deps: SessionDeps): Promise<StartResult> {
-    unlockSpeech();
     const session = new RecordingSession(deps);
     try {
       const context = Capture.createContext();
@@ -71,7 +107,7 @@ export class RecordingSession {
       });
     } catch (error) {
       console.error("Microphone unavailable", error);
-      speak({ text: LINES.micUnavailable, quiet: false });
+      session.show(appLine({ text: LINES.micUnavailable, quiet: false }));
       return {
         ok: false,
         message:
@@ -104,7 +140,8 @@ export class RecordingSession {
     });
     this.link.start();
     this.ticker = setInterval(() => {
-      this.say(this.monitor.tick(Date.now(), isSpeaking()));
+      // Nothing is spoken during a stop, so speech is never playing.
+      this.say(this.monitor.tick(Date.now(), false));
     }, TICK_MS);
     window.addEventListener("pagehide", this.onPageHide);
   }
@@ -187,7 +224,13 @@ export class RecordingSession {
   };
 
   private say(line: Utterance | null): void {
-    if (line) speak(line);
+    if (line) this.show(appLine(line));
+  }
+
+  /** Every line is logged, then shown; see line-output.ts for why nothing is spoken. */
+  private show(line: ToastContent): void {
+    console.info(logEntry(line, new Date()));
+    this.deps.showLine({ ...line, atMs: Date.now() - this.startedAt });
   }
 
   private track(promise: Promise<void>): void {

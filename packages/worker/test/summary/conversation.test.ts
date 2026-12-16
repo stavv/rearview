@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { TimedWord } from "../../src/speech/words";
 import { fallbackGroups } from "../../src/summary/fallback";
 import { groupPieces, interpretGrouping } from "../../src/summary/grouping";
-import { buildGroupingMessages } from "../../src/summary/grouping-prompt";
+import {
+  buildGroupingMessages,
+  GROUPING_SCHEMA,
+} from "../../src/summary/grouping-prompt";
 import { linesOf } from "../../src/summary/lines";
 import { BATCH_PIECES, batchesOf, piecesOf } from "../../src/summary/pieces";
 import { NOT_TRANSCRIBED, type Piece } from "../../src/summary/types";
@@ -175,5 +178,9 @@ describe("grouping", () => {
     );
     expect(groups).toEqual([{ first: 0, last: 2, speaker: "unattributed" }]);
     expect(calls[0]?.response_format).toMatchObject({ type: "json_schema" });
+  });
+
+  it("asks for at least one line, since an empty list is what Llama 3.3 gives otherwise", () => {
+    expect(GROUPING_SCHEMA.properties.lines.minItems).toBe(1);
   });
 });

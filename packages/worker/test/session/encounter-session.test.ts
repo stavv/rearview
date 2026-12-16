@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { encodeWav } from "../../src/audio/wav";
 import type { Coach, CoachRequest } from "../../src/coach/types";
 import { audioKey, summaryInstanceId } from "../../src/config";
+import { keywordFinder } from "../../src/corpus/find-sections";
 import { handleRequest } from "../../src/http/router";
 import type { EncounterSession } from "../../src/session/encounter-session";
 import type { SpeechToText, SttRequest } from "../../src/speech/whisper";
@@ -442,6 +443,7 @@ function useCoach(id: string, coach: Coach): Promise<void> {
     (instance: EncounterSession) => {
       instance.coach = coach;
       instance.corpus = TEST_CORPUS;
+      instance.findSections = keywordFinder;
     },
   );
 }

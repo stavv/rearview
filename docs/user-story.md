@@ -5,8 +5,9 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 ## Setup (once)
 
 - The user signs in with Google and adds Rearview to the Home Screen.
+- Right after sign-in, they record their **voice signature**: they read one fixed phrase out loud, shown on screen (about 15 s). Rearview checks it heard the whole phrase, then keeps it on this phone. It helps the summary tell their voice from the officer's. Until this phone has one, Start is locked, with a link to record it (on a new phone too).
 - The Home screen has one large **Start** button, a menu (Stops, Account) and a status line: "Mic ready · New York City · Traffic stops".
-- In **Account** they can see their Google account, the jurisdiction and Home Screen status, open **Coaching voice** to pick the voice and speed Rearview speaks with (and play a sample in the earbud), sign out, or delete the account and all stops (after a confirmation, and Google asks them to sign in once more).
+- In **Account** they can see their Google account, listen to or re-record their voice signature, the jurisdiction and Home Screen status, turn **Covert mode** on or off (on: the stop looks like a music player and lines show as short notes; off: the latest line shows in big text), see that **Coaching on screen** is on (it can't be turned off in the web app), sign out, or delete the account and all stops (after a confirmation, and Google asks them to sign in once more).
 
 ## Before the stop
 
@@ -15,13 +16,13 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
      > Use one earbud so only you hear Rearview. Not the phone speaker or the car audio.
 
      There is no device detection, so it works the same in every browser, iPhone included, and it never blocks Start.
-2. Rearview starts recording, and the first thing the user hears in the earbud is a calming instruction: *"Stay calm and relaxed. Rearview is listening."* From here on the phone can sit face down. If the officer glances at the screen, it looks like a music player.
+2. Rearview starts recording, and the first thing the user gets is a calming instruction: *"Stay calm and relaxed. Rearview is listening."* (In the earbud in a native app. The web app shows it on screen, because on iPhone speech mutes the mic.) From here on the phone can sit face down. If the officer glances at the screen, it looks like a music player (with Covert mode on; with it off, the screen shows the latest line in big text).
 
 ## During the stop
 
 - **The user talks only to the officer.** They never tap, look at the screen, or speak to Rearview: talking to the phone would annoy the officer and can make the stop worse.
 - **Rearview listens to everything** (officer and user) and keeps a timestamped transcript backed by the original audio.
-- **Rearview speaks only into the earbud, only to the user.** After each speaking turn it decides whether a coaching line helps. If it does, the user hears 1–2 calm sentences: what they can say, or a de-escalation reminder, based on the jurisdiction's rights. Otherwise it stays silent.
+- **Rearview speaks only into the earbud, only to the user.** After each speaking turn it decides whether a coaching line helps. If it does, the user hears 1–2 calm sentences on what they can say or do, based on the jurisdiction's rights. If no rule fits, it stays silent rather than repeat "stay calm".
 - **The user is never left wondering whether it works:**
   - **Heartbeat:** after ~30 s without coaching, a soft tone or a quiet "still listening".
   - **Failure alert:** if the connection drops, the mic stops, or the AI quota runs out, the user hears it once, with a safe line, e.g. "I've lost connection. Stay calm, keep your hands visible."
@@ -34,11 +35,10 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 2. Rearview produces a summary for a lawyer, in two tabs:
    - **Log:** the conversation, line by line, with who spoke and when, and Rearview's own coaching lines in place. It plays like a music player, and the line being heard is highlighted.
    - **Overview:** what was asked, what was answered, and possible issues, in time order. Tapping one plays the Log from that moment.
-3. Lines where Rearview couldn't tell who spoke are marked `unattributed`, never guessed.
+3. The summary marks lines in the user's voice as theirs, by matching the voice signature. Lines where Rearview couldn't tell who spoke are marked `unattributed`, never guessed.
 4. Later, the user opens **Stops** from the menu to see all their past stops ("Summary ready" or "Interrupted") and go through each summary. Each stop has a menu (⋮) with **Delete stop**, which asks first and then deletes its audio, log and overview for good. **Share** is in the same menu but not built yet.
 
 ## Out of scope for v1
 
 - **Recording legality.** Recording is always on (interview demo); the README notes it in one line.
 - **Starting by voice** (saying the wake phrase instead of tapping Start). Details to be decided.
-- **Voice signature** for reliable speaker recognition. See [architecture.md](architecture.md#later-not-v1).

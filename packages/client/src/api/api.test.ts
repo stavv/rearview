@@ -104,6 +104,38 @@ describe("deleting", () => {
 });
 
 describe("socketUrl", () => {
+  it("checks a voice signature and gives a stop its copy", async () => {
+    const { fetch, calls } = fakeFetch([
+      Response.json({ result: "unclear" }),
+      new Response(null, { status: 204 }),
+    ]);
+    const api = createApi(tokens, fetch);
+    const wav = new Uint8Array([1, 2]);
+    await expect(api.checkSignature(wav)).resolves.toBe("unclear");
+    await api.putSignature("e1", wav);
+    expect(calls).toEqual([
+      { path: "/api/signature/check", auth: "Bearer cached", method: "POST" },
+      {
+        path: "/api/encounters/e1/signature",
+        auth: "Bearer cached",
+        method: "PUT",
+      },
+    ]);
+  });
+
+  it("rejects an unknown check result and a failed check", async () => {
+    const { fetch } = fakeFetch([
+      Response.json({ result: "maybe" }),
+      Response.json({ error: "Speech-to-text failed" }, { status: 502 }),
+    ]);
+    const api = createApi(tokens, fetch);
+    const wav = new Uint8Array([1]);
+    await expect(api.checkSignature(wav)).rejects.toBeInstanceOf(ApiError);
+    await expect(api.checkSignature(wav)).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+
   it("uses wss on https and carries only the ticket", () => {
     expect(
       socketUrl("e1", "a b", TICKET_PARAM, "https://rearview.example/#/"),

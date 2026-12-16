@@ -60,36 +60,8 @@ export class Capture {
     context: AudioContext,
     handlers: CaptureHandlers,
   ): Promise<Capture> {
-    let stream: MediaStream;
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error("this browser has no microphone access");
-      }
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (error) {
-      await context.close();
-      throw new MicUnavailableError(error);
-    }
-    try {
-      await context.audioWorklet.addModule(processorUrl);
-      await context.resume();
-      const source = context.createMediaStreamSource(stream);
-      const node = new AudioWorkletNode(context, "rearview-capture", {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        channelCount: 1,
-        channelCountMode: "explicit",
-        channelInterpretation: "speakers",
-      });
-      source.connect(node);
-      // The node outputs silence; connecting it keeps every browser pulling audio through it.
-      node.connect(context.destination);
-      return new Capture(context, stream, node, handlers);
-    } catch (error) {
-      for (const track of stream.getTracks()) track.stop();
-      await context.close();
-      throw new MicUnavailableError(error);
-    }
+    const { stream, node } = await openMic(context);
+    return new Capture(context, stream, node, handlers);
   }
 
   /** Cuts whatever is buffered as a window now (best effort on pagehide). */
@@ -163,5 +135,44 @@ export class Capture {
 
   private lost(reason: string): void {
     if (!this.stopped) this.handlers.onMicLost(reason);
+  }
+}
+
+/**
+ * Opens the mic and routes it through the capture worklet, which posts float samples at the
+ * context's rate. Throws MicUnavailableError (and closes the context) if anything fails.
+ */
+export async function openMic(
+  context: AudioContext,
+): Promise<{ stream: MediaStream; node: AudioWorkletNode }> {
+  let stream: MediaStream;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("this browser has no microphone access");
+    }
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    await context.close();
+    throw new MicUnavailableError(error);
+  }
+  try {
+    await context.audioWorklet.addModule(processorUrl);
+    await context.resume();
+    const source = context.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(context, "rearview-capture", {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      channelCount: 1,
+      channelCountMode: "explicit",
+      channelInterpretation: "speakers",
+    });
+    source.connect(node);
+    // The node outputs silence; connecting it keeps every browser pulling audio through it.
+    node.connect(context.destination);
+    return { stream, node };
+  } catch (error) {
+    for (const track of stream.getTracks()) track.stop();
+    await context.close();
+    throw new MicUnavailableError(error);
   }
 }

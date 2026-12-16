@@ -11,6 +11,7 @@ import { encodeAudioFrame } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
 import { encodeWav } from "../../src/audio/wav";
 import { summaryInstanceId } from "../../src/config";
+import { keywordFinder } from "../../src/corpus/find-sections";
 import { handleRequest } from "../../src/http/router";
 import type { EncounterSession } from "../../src/session/encounter-session";
 import { signToken, testAuth } from "../fixtures/tokens";
@@ -36,6 +37,7 @@ async function recordAndEnd(id: string, texts: string[]): Promise<void> {
       return text === "" ? [] : [{ text, startMs: 1000, endMs: 2000 }];
     };
     instance.coach = async () => ({ speaker: "unattributed", line: null });
+    instance.findSections = keywordFinder;
   });
   const upgraded = await handleRequest(
     new Request(`${ORIGIN}/api/encounters/${id}/ws?ticket=${ticket}`, {
@@ -77,13 +79,43 @@ function storedSummary(id: string): Promise<EncounterSummary | null> {
 }
 
 describe("EncounterSummary Workflow", () => {
-  it("groups the words into lines, writes the overview and persists the summary", async () => {
+  it("splits lines where the voice changes and names each voice once", async () => {
     const id = crypto.randomUUID();
     await using instance = await introspectWorkflowInstance(
       env.ENCOUNTER_SUMMARY,
       summaryInstanceId(id, 1),
     );
     await instance.modify(async (m) => {
+      await m.mockStepResult({ name: "speakers" }, [
+        { startMs: 900, endMs: 2100, voice: "v0" },
+        { startMs: 10_400, endMs: 11_600, voice: "you" },
+      ]);
+      await m.mockStepResult({ name: "voices" }, { v0: "officer" });
+      await m.mockStepResult({ name: "overview" }, []);
+    });
+    await recordAndEnd(id, ["License?", "", "Here."]);
+    await instance.waitForStatus("complete");
+
+    // The signature's voice ("you") is the user without asking the LLM.
+    expect((await storedSummary(id))?.timeline).toEqual([
+      { startMs: 1000, endMs: 2000, speaker: "officer", text: "License?" },
+      { startMs: 10_500, endMs: 11_500, speaker: "user", text: "Here." },
+    ]);
+  });
+
+  it("without voices, groups the words into lines, writes the overview and persists the summary", async () => {
+    const id = crypto.randomUUID();
+    await using instance = await introspectWorkflowInstance(
+      env.ENCOUNTER_SUMMARY,
+      summaryInstanceId(id, 1),
+    );
+    await instance.modify(async (m) => {
+      await m.disableRetryDelays();
+      await m.mockStepError({ name: "speakers" }, new Error("too big"));
+      await m.mockStepError(
+        { name: "speakers-part-1" },
+        new Error("3040: capacity"),
+      );
       await m.mockStepResult({ name: "conversation-1" }, [
         { first: 0, last: 0, speaker: "officer" },
         { first: 1, last: 1, speaker: "user" },
@@ -123,6 +155,8 @@ describe("EncounterSummary Workflow", () => {
     );
     await instance.modify(async (m) => {
       await m.disableRetryDelays();
+      await m.mockStepError({ name: "speakers" }, new Error("3036"));
+      await m.mockStepError({ name: "speakers-part-1" }, new Error("3036"));
       await m.mockStepError(
         { name: "conversation-1" },
         new Error("3036: Account limited"),

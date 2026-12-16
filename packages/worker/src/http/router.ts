@@ -1,9 +1,11 @@
+import { workersAiSpeechToText } from "../speech/whisper";
 import type { AuthConfig } from "./auth/verify-token";
 import { authenticate } from "./authenticate";
-import { error, notFound } from "./responses";
+import { error, notFound, pageNotFound } from "./responses";
 import { deleteAccount } from "./routes/account";
 import { getAudio } from "./routes/audio";
 import { createEncounter, deleteEncounter } from "./routes/encounter";
+import { checkSignature, putSignature } from "./routes/signature";
 import { listStops } from "./routes/stops";
 import { getSummary } from "./routes/summary";
 
@@ -12,8 +14,9 @@ const ENCOUNTER_ID =
   "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const LIST_ROUTE = /^\/api\/encounters$/;
 const ACCOUNT_ROUTE = /^\/api\/account$/;
+const SIGNATURE_CHECK_ROUTE = /^\/api\/signature\/check$/;
 const ENCOUNTER_ROUTE = new RegExp(
-  `^/api/encounters/(${ENCOUNTER_ID})(?:/(ws|summary)|/audio/(\\d{1,9}))?$`,
+  `^/api/encounters/(${ENCOUNTER_ID})(?:/(ws|summary|signature)|/audio/(\\d{1,9}))?$`,
 );
 
 /** Picks the route; each handler lives in routes/. */
@@ -23,6 +26,8 @@ export async function handleRequest(
   auth: AuthConfig,
 ): Promise<Response> {
   const { pathname } = new URL(request.url);
+  // Static files are served before the Worker runs, so anything else here is a missing page.
+  if (!pathname.startsWith("/api/")) return pageNotFound();
 
   if (LIST_ROUTE.test(pathname)) {
     if (request.method !== "GET") return error("Method not allowed", 405);
@@ -38,6 +43,19 @@ export async function handleRequest(
     return deleteAccount(env, user.uid);
   }
 
+  if (SIGNATURE_CHECK_ROUTE.test(pathname)) {
+    if (request.method !== "POST") return error("Method not allowed", 405);
+    const user = await authenticate(request, auth);
+    if ("response" in user) return user.response;
+    return checkSignature(
+      request,
+      workersAiSpeechToText(
+        (model, inputs) => env.AI.run(model, inputs),
+        env.STT_MODEL,
+      ),
+    );
+  }
+
   const match = pathname.match(ENCOUNTER_ROUTE);
   const encounterId = match?.[1];
   if (match === null || encounterId === undefined) return notFound();
@@ -50,13 +68,19 @@ export async function handleRequest(
   }
 
   const isEncounter = action === undefined && seq === undefined;
-  const allowed = isEncounter ? ["POST", "DELETE"] : ["GET"];
+  const allowed = isEncounter
+    ? ["POST", "DELETE"]
+    : action === "signature"
+      ? ["PUT"]
+      : ["GET"];
   if (!allowed.includes(request.method))
     return error("Method not allowed", 405);
   const user = await authenticate(request, auth);
   if ("response" in user) return user.response;
 
   if (action === "summary") return getSummary(env, user.uid, encounterId);
+  if (action === "signature")
+    return putSignature(env, user.uid, encounterId, request);
   if (seq !== undefined)
     return getAudio(env, user.uid, encounterId, Number(seq));
   return request.method === "DELETE"

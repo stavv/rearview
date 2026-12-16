@@ -65,6 +65,16 @@ describe("POST /api/encounters/{id}", () => {
     expect(body.ticket).not.toBe(first);
   });
 
+  it("answers a missing page in plain text, not JSON", async () => {
+    const response = await handleRequest(
+      new Request(`${ORIGIN}/no-such-page.html`),
+      env,
+      testAuth,
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toMatch(/^text\/plain/);
+  });
+
   it("answers 404 for another user's encounter", async () => {
     const id = newId();
     await ticketFor(id, "alice");
