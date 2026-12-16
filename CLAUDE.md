@@ -20,11 +20,11 @@ Deliverable: a public GitHub repo URL. AI-assisted coding is allowed, **but the 
  
 - **Rearview speaks only to the user, never to the officer.** No output aimed at the officer, no arguing, no "lawyer voice" directed at police. A phone talking back can make a stop worse.
 - **Legal information, not legal advice.** Show a short disclaimer in the UI and README. Never claim to be a lawyer.
-- **Answer from the curated corpus only.** The LLM answers from the jurisdiction's content in `content/` and cites the section it used. If the corpus doesn't cover the question, say so and fall back to the universal safe lines. Never invent law.
+- **Answer from the curated corpus only.** The LLM answers from the jurisdiction's content in `content/` and cites the section it used. If the corpus doesn't cover the question, stay silent: no filler lines (they buried the useful ones). The start line and every failure line carry the safety reminder. Never invent law.
 - **Safety first in every response:** stay calm, keep hands visible, don't physically resist even if a search seems unlawful, and challenge it later through a lawyer.
 - **Short output.** At most 1–2 sentences per turn during a live stop. The user is stressed and listening, not reading.
 - **One jurisdiction for v1: New York City** (`content/us-ny-nyc`), **traffic stops only** (the name: a rearview mirror). Street stops are out of scope. The rights that apply there come from three levels: US federal (constitution and case law), New York State law, and NYC rules for the NYPD. Each corpus section is tagged with its level and source. Design so that adding a jurisdiction means adding content, with no code changes.
-- **Hands-free during the stop.** v1 starts with a tap on Start and ends with a confirmed Stop (there is no pause); in between the user never interacts with the app and talks only to the officer. Rearview listens and coaches, audio-only through the earbud. There is no text input.
+- **Hands-free during the stop.** v1 starts with a tap on Start and ends with a confirmed Stop (there is no pause); in between the user never interacts with the app and talks only to the officer. Rearview listens and coaches. A native app would speak into one earbud. The web app shows coaching on screen, because on iPhone speech mutes the mic. The user only glances at it. There is no text input.
 - **Never lose what was recorded.** Every audio window is kept on the device until the server confirms it is stored. If no window arrives for 2 minutes (a config value), the server closes the encounter as `interrupted` and summarizes what it has. `interrupted` is not final: windows that arrive later are still stored and the summary is re-run.
 - **Never guess who spoke.** Transcript lines whose speaker isn't clear are marked `unattributed`.
 - **Recording is always on.** Recording legality is deliberately out of scope (interview demo); the README's limitations section says so in one line.
@@ -93,7 +93,7 @@ The assignment requires submitting the prompt history.
  
 - [x] Jurisdiction for v1: New York City (federal + NY State + NYC levels)
 - [x] Voice path: browser mic → WebSocket → DO → Whisper (see docs/architecture.md)
-- [x] Retrieval: plain keyword/tag lookup for v1; Vectorize noted for a production system (see docs/architecture.md)
+- [x] Retrieval: Vectorize (section IDs only; text stays in the bundled corpus), keyword/tag matches added and used alone if Vectorize fails (see docs/architecture.md)
 - [x] Where the summary goes: in the client, which lists the user's stops and opens each one's summary
 - [x] Timeout before the DO closes a silent encounter as `interrupted`: 2 minutes without a window, as a config value
  

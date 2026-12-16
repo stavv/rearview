@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --check --strict-vars=false && tsc -p . && tsc -p test",
+    "typecheck": "wrangler types --check --strict-vars=false && tsc -p . && tsc -p test && tsc -p scripts",
+    "index-corpus": "node --import ./scripts/ts-resolve.ts scripts/index-corpus.ts",
     "test": "vitest run",
     "dev:reset": "node -e \"require('node:fs').rmSync('.wrangler/state', { recursive: true, force: true }); console.log('Local dev data deleted (.wrangler/state).')\""
   },
@@ -14,6 +15,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.11.3",
+    "@types/node": "^26.6.12",
     "vitest": "^4.1.12",
     "wrangler": "^4.173.1"
   }

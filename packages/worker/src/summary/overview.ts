@@ -1,7 +1,8 @@
 import type { OverviewItem, OverviewKind, SummaryLine } from "@rearview/shared";
+import { parseJsonReply } from "../ai/json-reply";
 import type { RunModel } from "../ai/run-model";
 import { isRecord } from "../lib/guards";
-import { buildOverviewMessages, OVERVIEW_SCHEMA } from "./overview-prompt";
+import { buildOverviewMessages } from "./overview-prompt";
 import { NOT_TRANSCRIBED } from "./types";
 
 /*
@@ -47,7 +48,11 @@ export function interpretOverview(
   return items.sort((a, b) => a.tMs - b.tMs).slice(0, MAX_ITEMS);
 }
 
-/** One LLM call in JSON mode. Throws on any failure; the Workflow step retries it. */
+/**
+ * One LLM call. Not in JSON mode: with a schema, Llama 3.3 answers {"items":[]}, and forcing at
+ * least one item makes it invent issues. The prompt shows the format, and interpretOverview checks
+ * every item. Throws on any failure; the Workflow step retries it.
+ */
 export async function writeOverview(
   run: RunModel,
   model: string,
@@ -56,14 +61,9 @@ export async function writeOverview(
   if (lines.every((line) => line.text === NOT_TRANSCRIBED)) return [];
   const output = await run(model, {
     messages: buildOverviewMessages(lines),
-    response_format: { type: "json_schema", json_schema: OVERVIEW_SCHEMA },
     max_tokens: 1500,
     temperature: 0.1,
   });
   if (!isRecord(output)) throw new Error("overview output is not an object");
-  const response = output.response;
-  return interpretOverview(
-    typeof response === "string" ? JSON.parse(response) : response,
-    lines,
-  );
+  return interpretOverview(parseJsonReply(output.response), lines);
 }

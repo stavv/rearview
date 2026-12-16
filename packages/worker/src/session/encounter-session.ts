@@ -11,7 +11,18 @@ import {
 import type { RunModel } from "../ai/run-model";
 import type { Coach, PastTurn } from "../coach/types";
 import { workersAiCoach } from "../coach/workers-ai-coach";
-import { audioKey, audioPrefix, interruptTimeoutMs } from "../config";
+import {
+  audioKey,
+  audioPrefix,
+  corpusLookupTimeoutMs,
+  interruptTimeoutMs,
+  signatureKey,
+} from "../config";
+import {
+  type SectionFinder,
+  VECTOR_LOOKUP,
+  vectorFinder,
+} from "../corpus/find-sections";
 import { loadCorpus } from "../corpus/load";
 import type { Corpus } from "../corpus/types";
 import { sha256Hex } from "../lib/hash";
@@ -68,6 +79,9 @@ export class EncounterSession extends DurableObject<Env> {
   /** Public so tests can swap in their own; the bundled jurisdiction otherwise. */
   corpus: Corpus;
 
+  /** Public so tests can use the keyword lookup; Vectorize (keyword lookup on failure) otherwise. */
+  findSections: SectionFinder;
+
   /** Public so tests can slow it down; the R2 bucket otherwise. */
   audio: AudioBucket;
 
@@ -99,6 +113,10 @@ export class EncounterSession extends DurableObject<Env> {
     this.speechToText = workersAiSpeechToText(run, env.STT_MODEL);
     this.coach = workersAiCoach(run, env.LLM_MODEL);
     this.corpus = loadCorpus();
+    this.findSections = vectorFinder(run, env.EMBED_MODEL, env.CORPUS_INDEX, {
+      ...VECTOR_LOOKUP,
+      timeoutMs: corpusLookupTimeoutMs(env),
+    });
     this.audio = env.AUDIO;
     createSchema(ctx.storage.sql);
   }
@@ -284,6 +302,31 @@ export class EncounterSession extends DurableObject<Env> {
     }
   }
 
+  /**
+   * Stores this stop's copy of the voice signature in R2, for the summary. False when the stop
+   * isn't `uid`'s or is being deleted. Safe to repeat: the same key is overwritten.
+   */
+  async saveSignature(uid: string, wav: Uint8Array): Promise<boolean> {
+    const encounter = readEncounter(this.sql);
+    if (encounter === null || encounter.owner !== uid || this.deleting)
+      return false;
+    const key = signatureKey(encounter.encounter_id);
+    // Tracked from the first await, so a delete that starts meanwhile waits for it.
+    const storing = (async () => {
+      await this.audio.put(key, wav, {
+        sha256: await sha256Hex(wav),
+        httpMetadata: { contentType: "audio/wav" },
+      });
+    })();
+    this.receiving.add(storing);
+    try {
+      await storing;
+    } finally {
+      this.receiving.delete(storing);
+    }
+    return true;
+  }
+
   /** True when `uid` owns this encounter. False for an encounter that doesn't exist. */
   ownedBy(uid: string): boolean {
     return readEncounter(this.sql)?.owner === uid;
@@ -356,7 +399,11 @@ export class EncounterSession extends DurableObject<Env> {
   private async coachTurn(turn: TimedWord[]): Promise<void> {
     const encounter = this.requireEncounter();
     const outcome = await decideCoaching(
-      { coach: this.coach, corpus: this.corpus },
+      {
+        coach: this.coach,
+        corpus: this.corpus,
+        findSections: this.findSections,
+      },
       encounter,
       this.recentTurns,
       turn,

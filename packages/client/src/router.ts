@@ -3,7 +3,8 @@ export type Route =
   | { name: "stops" }
   | { name: "summary"; encounterId: string }
   | { name: "account" }
-  | { name: "voice" };
+  | { name: "voice" }
+  | { name: "signature"; mode: "setup" | "account" };
 
 export const routes = {
   home: "#/",
@@ -12,6 +13,10 @@ export const routes = {
     `#/stops/${encodeURIComponent(encounterId)}`,
   account: "#/account",
   voice: "#/account/voice",
+  /** Recording the voice signature during setup (after sign-in, or from the locked Home). */
+  signature: "#/signature",
+  /** The same screen opened from Account, with a way back. */
+  accountSignature: "#/account/signature",
 };
 
 /** Unknown hashes go Home. */
@@ -25,6 +30,12 @@ export function parseRoute(hash: string): Route {
   if (first === "account" && second === undefined) return { name: "account" };
   if (first === "account" && second === "voice" && rest.length === 0) {
     return { name: "voice" };
+  }
+  if (first === "signature" && second === undefined) {
+    return { name: "signature", mode: "setup" };
+  }
+  if (first === "account" && second === "signature" && rest.length === 0) {
+    return { name: "signature", mode: "account" };
   }
   return { name: "home" };
 }

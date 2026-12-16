@@ -1,6 +1,6 @@
 import type { RunModel } from "../ai/run-model";
 import { CoachFailure, classifyAiError } from "./errors";
-import { buildMessages, RESPONSE_SCHEMA } from "./prompt";
+import { buildMessages, responseSchema } from "./prompt";
 import { interpretResponse, responseBody } from "./response";
 import type { Coach } from "./types";
 
@@ -31,7 +31,7 @@ export function workersAiCoach(
           messages: buildMessages(request),
           response_format: {
             type: "json_schema",
-            json_schema: RESPONSE_SCHEMA,
+            json_schema: responseSchema(request.sections),
           },
           max_tokens: 200,
           temperature: 0.2,

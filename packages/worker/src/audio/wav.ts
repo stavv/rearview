@@ -62,16 +62,16 @@ export function parseWav(bytes: Uint8Array): ParseResult<Pcm16> {
   return { ok: false, error: "no data chunk" };
 }
 
-/** Wraps PCM samples in a 44-byte WAV header. */
-export function encodeWav(pcm: Pcm16): Uint8Array {
-  const out = new Uint8Array(44 + pcm.data.length);
+/** The 44-byte header of a WAV file in the client's format with `dataBytes` of samples. */
+export function wavHeader(dataBytes: number): Uint8Array {
+  const out = new Uint8Array(44);
   const view = new DataView(out.buffer);
   const text = (offset: number, value: string): void => {
     for (let i = 0; i < value.length; i++)
       out[offset + i] = value.charCodeAt(i);
   };
   text(0, "RIFF");
-  view.setUint32(4, 36 + pcm.data.length, true);
+  view.setUint32(4, 36 + dataBytes, true);
   text(8, "WAVE");
   text(12, "fmt ");
   view.setUint32(16, 16, true);
@@ -82,7 +82,14 @@ export function encodeWav(pcm: Pcm16): Uint8Array {
   view.setUint16(32, BYTES_PER_SAMPLE, true);
   view.setUint16(34, 16, true);
   text(36, "data");
-  view.setUint32(40, pcm.data.length, true);
+  view.setUint32(40, dataBytes, true);
+  return out;
+}
+
+/** Wraps PCM samples in a 44-byte WAV header. */
+export function encodeWav(pcm: Pcm16): Uint8Array {
+  const out = new Uint8Array(44 + pcm.data.length);
+  out.set(wavHeader(pcm.data.length), 0);
   out.set(pcm.data, 44);
   return out;
 }

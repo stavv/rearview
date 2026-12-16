@@ -8,6 +8,9 @@ describe("parseRoute", () => {
     ["#/stops", { name: "stops" }],
     ["#/account", { name: "account" }],
     ["#/account/voice", { name: "voice" }],
+    ["#/signature", { name: "signature", mode: "setup" }],
+    ["#/account/signature", { name: "signature", mode: "account" }],
+    ["#/signature/x", { name: "home" }],
     ["#/nowhere", { name: "home" }],
     ["#/stops/a/b", { name: "home" }],
   ])("%s", (hash, route) => {

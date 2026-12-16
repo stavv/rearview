@@ -24,14 +24,21 @@ export function linesOf(
       });
     }
   }
-  for (const row of rows) {
-    if (row.text !== null) continue;
-    lines.push({
+  return byTime([...lines, ...untranscribedLines(rows)]);
+}
+
+/** One line per window that was never transcribed, so a lawyer knows to listen. */
+export function untranscribedLines(rows: LogRow[]): SummaryLine[] {
+  return rows
+    .filter((row) => row.text === null)
+    .map((row) => ({
       startMs: row.tStartMs,
       endMs: row.tEndMs,
       speaker: "unattributed",
       text: NOT_TRANSCRIBED,
-    });
-  }
-  return lines.sort((a, b) => a.startMs - b.startMs);
+    }));
+}
+
+export function byTime(lines: SummaryLine[]): SummaryLine[] {
+  return [...lines].sort((a, b) => a.startMs - b.startMs);
 }

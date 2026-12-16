@@ -967,3 +967,540 @@ dialog.confirm .error {
 .danger.plain {
   border-color: transparent;
 }
+
+/* ---------- Toasts (lines shown instead of spoken) ---------- */
+
+.toasts {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  max-width: 398px;
+  margin: 0 auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--card);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+}
+
+.toast.quiet {
+  border-left-color: var(--divider);
+  opacity: 0.8;
+}
+
+.toast p {
+  margin: 0;
+}
+
+.toast-detail {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- Switch ---------- */
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--divider);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Account rows with a hint ---------- */
+
+.row-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 10px 0;
+}
+
+/* ---------- Coaching screen (covert mode off) ---------- */
+
+.live {
+  --coach: #8fe0c8;
+  --faint: #9a8e9c;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+.live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.live-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: live-blink 1.6s ease-in-out infinite;
+}
+
+.live-place {
+  font-size: 13px;
+  color: var(--faint);
+}
+
+.live-status {
+  min-height: 20px;
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--faint);
+}
+
+.live-stage {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.live-waiting {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--faint);
+}
+
+.live-line {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-left: 18px;
+  border-left: 4px solid var(--coach);
+  animation: live-line-in 0.35s ease-out;
+}
+
+.live-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--coach);
+}
+
+.live-text {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.live-source {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.live-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.live-stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 2px solid var(--danger);
+  background: transparent;
+  cursor: pointer;
+}
+
+.live-stop-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--danger);
+}
+
+.live-stop-label {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+dialog.live-sheet[open] {
+  gap: 12px;
+  padding-top: 24px;
+}
+
+dialog.live-sheet .dialog-title {
+  margin: 0;
+  text-align: left;
+}
+
+dialog.live-sheet .muted {
+  margin: 0 0 8px;
+}
+
+@keyframes live-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes live-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-line,
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Voice signature ---------- */
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+}
+
+.sig-intro {
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sig-why {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sig-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.sig-status[hidden] {
+  display: none;
+}
+
+.sig-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--divider);
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sig-play-icon {
+  font-size: 0.75rem;
+}
+
+.sig-phrase {
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 2px solid var(--divider);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.sig-phrase.is-recording {
+  border-color: var(--danger);
+}
+
+.sig-stage {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sig-recording,
+.sig-checking,
+.sig-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.sig-recording[hidden],
+.sig-checking[hidden],
+.sig-result[hidden] {
+  display: none;
+}
+
+.sig-bars {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+}
+
+.sig-bar {
+  width: 6px;
+  height: 36px;
+  border-radius: 3px;
+  background: var(--danger);
+  transform: scaleY(0.2);
+  transition: transform 80ms linear;
+}
+
+.sig-rec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: live-blink 1.6s infinite;
+}
+
+.sig-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid var(--divider);
+  border-top-color: var(--accent);
+  animation: sig-spin 1s linear infinite;
+}
+
+.sig-checking-label {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.sig-result-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 1.9rem;
+  font-weight: 700;
+}
+
+.sig-result.ok .sig-result-icon {
+  background: #2e4a3a;
+  color: var(--success);
+}
+
+.sig-result.bad .sig-result-icon {
+  background: #4a2e33;
+  color: #f2a0a0;
+}
+
+.sig-result-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.sig-result-text {
+  max-width: 300px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.sig-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sig-round-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sig-round-group[hidden],
+.sig-actions .stack-lg[hidden] {
+  display: none;
+}
+
+.sig-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+
+.sig-mic {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sig-mic:disabled {
+  opacity: 0.6;
+}
+
+.sig-mic-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.sig-stop {
+  border: 2px solid var(--danger);
+  background: transparent;
+}
+
+.sig-stop-square {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--danger);
+}
+
+.sig-caption {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.sig-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sig-done[hidden] {
+  display: none;
+}
+
+.sig-note {
+  text-align: center;
+  font-size: 0.8rem;
+  color: #9a8e9c;
+}
+
+@keyframes sig-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sig-spinner,
+  .sig-rec-dot {
+    animation: none;
+  }
+}
+
+/* Home without a voice signature: Start is locked. */
+
+.start.locked {
+  background: var(--card);
+  border: 2px solid var(--divider);
+  color: #9a8e9c;
+  box-shadow: none;
+}
+
+.locked-note {
+  text-align: center;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.locked-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.status-dot.off {
+  background: #9a8e9c;
+}

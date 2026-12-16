@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StoredEncounter } from "../../sync/store";
+import { isBackdropTap } from "../../ui/backdrop";
 import { countPending } from "./pending-note";
-import { isBackdropTap } from "./stop-options";
 
 const box = { left: 0, right: 390, top: 600, bottom: 844 };
 

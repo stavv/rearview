@@ -12,8 +12,8 @@ function normalize(text: string): string {
 
 /**
  * Plain tag lookup: sections ranked by how many of their tags occur in the turn (whole words),
- * ties in corpus order. Sections with no match are left out. A production system would use
- * Vectorize here; callers only see this function.
+ * ties in corpus order. Sections with no match are left out. Used next to the Vectorize lookup
+ * and alone when it fails (see find-sections.ts).
  */
 export function retrieve(
   corpus: Corpus,

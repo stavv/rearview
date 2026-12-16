@@ -1,13 +1,14 @@
 import type { DegradedReason } from "@rearview/shared";
 
-/** Every line Rearview speaks on its own. Coaching lines come from the server. */
+/** Every line Rearview says on its own. Coaching lines come from the server. */
 export const LINES = {
   start: "Stay calm and relaxed. Rearview is listening.",
   heartbeat: "Still listening.",
   lost: "I've lost connection. Stay calm, keep your hands visible.",
   recovered: "Connected again.",
   micEnded: "I can't hear anymore. Stay calm, keep your hands visible.",
-  degraded: "Stay calm and keep your hands visible.",
+  degraded:
+    "Coaching is unavailable. Rearview is still recording. Stay calm and keep your hands visible.",
   micUnavailable:
     "I can't use the microphone, so Rearview is not recording. Stay calm and keep your hands visible.",
 } as const;
@@ -34,9 +35,9 @@ export const DEFAULT_TIMINGS: AlertTimings = {
 };
 
 /**
- * Decides when the client speaks on its own: heartbeat, failure alerts, recovery.
+ * Decides when the client says something on its own: heartbeat, failure alerts, recovery.
  * It runs on the client so it still works when the backend stalls. Pure: the caller passes
- * the time and speaks what it returns.
+ * the time and outputs what it returns.
  */
 export class AlertMonitor {
   /** seq → when the window was saved. */

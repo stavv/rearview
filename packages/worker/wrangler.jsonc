@@ -39,10 +39,30 @@
 
   "ai": { "binding": "AI" },
 
+  // Corpus sections by meaning: one vector per section, ID `{jurisdiction}:{sectionId}`, metadata
+  // `jurisdiction` (a metadata index, so lookups filter by it) and `hash`. Only IDs live here; the
+  // text stays in the bundled corpus. Fill it with `npm run index-corpus -w @rearview/worker`.
+  // No local simulation exists, so `wrangler dev` uses the real index; tests use a fake.
+  "vectorize": [
+    {
+      "binding": "CORPUS_INDEX",
+      "index_name": "rearview-corpus",
+      "remote": true
+    }
+  ],
+
   "vars": {
     "STT_MODEL": "@cf/openai/whisper-large-v3-turbo",
-    // Dev model; the demo uses @cf/meta/llama-3.3-70b-instruct-fp8-fast.
-    "LLM_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    // Llama 3.3 70B. The 8B model (@cf/meta/llama-3.1-8b-instruct) was retired on 2026-05-30.
+    "LLM_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    // Speaker separation for the summary (diarize). About 10× Whisper's price per audio minute.
+    "DIARIZE_MODEL": "@cf/deepgram/nova-3",
+    // Embeds corpus sections and turns for CORPUS_INDEX (768 dimensions). Changing it means
+    // re-running the indexing script: every section's hash changes, so all are embedded again.
+    "EMBED_MODEL": "@cf/baai/bge-base-en-v1.5",
+    // Embedding + Vectorize slower than this → keyword lookup alone (logged). Not measured yet;
+    // the LLM call after it has its own 8 s timeout.
+    "CORPUS_LOOKUP_TIMEOUT_MS": "3000",
     // No window for this long → the encounter is closed as `interrupted`.
     "INTERRUPT_TIMEOUT_MS": "120000",
     // Firebase project whose ID tokens the Worker accepts. Not a secret. Empty until the project exists.

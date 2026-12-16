@@ -1,3 +1,4 @@
+import { parseJsonReply } from "../ai/json-reply";
 import type { RunModel } from "../ai/run-model";
 import { isRecord } from "../lib/guards";
 import {
@@ -50,9 +51,5 @@ export async function groupPieces(
     temperature: 0,
   });
   if (!isRecord(output)) throw new Error("grouping output is not an object");
-  const response = output.response;
-  return interpretGrouping(
-    typeof response === "string" ? JSON.parse(response) : response,
-    pieces.length,
-  );
+  return interpretGrouping(parseJsonReply(output.response), pieces.length);
 }

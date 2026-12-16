@@ -3,6 +3,10 @@ import { AuthService } from "./api/auth";
 import { App } from "./app";
 import { readConfig } from "./config";
 import { messageScreen } from "./screens/signin";
+import {
+  IndexedDbSignatureStore,
+  type SignatureStore,
+} from "./signature/signature-store";
 import { IndexedDbBuffer, type LocalBuffer } from "./sync/store";
 
 async function boot(root: HTMLElement): Promise<void> {
@@ -24,7 +28,13 @@ async function boot(root: HTMLElement): Promise<void> {
   } catch (error) {
     console.error("IndexedDB unavailable", error);
   }
-  new App(root, new AuthService(config.firebase), buffer);
+  let signatures: SignatureStore | null = null;
+  try {
+    signatures = await IndexedDbSignatureStore.open();
+  } catch (error) {
+    console.error("IndexedDB unavailable for the voice signature", error);
+  }
+  new App(root, new AuthService(config.firebase), buffer, signatures);
 }
 
 function registerServiceWorker(): void {
