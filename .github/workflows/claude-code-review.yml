@@ -9,6 +9,10 @@ on:
     #   - "src/**/*.tsx"
     #   - "src/**/*.js"
     #   - "src/**/*.jsx"
+# One review per PR at a time: a new push cancels the review of the old one.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   claude-review:
@@ -36,11 +40,29 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
-          plugins: "code-review@claude-code-plugins"
-          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
-          # Show the agent's messages in the log, to see why reviews end in 3 turns with no comments.
+          # A plain prompt, not the code-review plugin: the plugin starts background
+          # agents, and a one-shot Actions run ends before they report back.
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. Read the whole diff with `gh pr diff`, and read
+            the files around each change when you need more context.
+
+            Look for:
+            - Bugs: wrong conditions, missing awaits, unhandled errors, race conditions,
+              broken callers of changed functions.
+            - Broken rules from CLAUDE.md (repo root). Quote the rule you mean.
+            - Security problems: secrets, auth checks, unchecked input.
+            - Missing or weak tests for the changed behavior.
+
+            Post each specific issue as an inline comment on the line it concerns.
+            Then post one short top-level comment with `gh pr comment`: what you checked
+            and how many issues you found. Do not comment on style that Biome handles.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
+            --disallowedTools "Agent"
+          # Show the agent's messages in the log until a full review run is confirmed.
           show_full_output: true
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
