@@ -10,6 +10,7 @@ import { accountScreen } from "./screens/account";
 import { coachScreen } from "./screens/coach";
 import { homeScreen } from "./screens/home";
 import { recordingScreen } from "./screens/recording";
+import { settingsScreen } from "./screens/settings";
 import { signatureScreen } from "./screens/signature";
 import { messageScreen, signInScreen } from "./screens/signin";
 import { stopsScreen } from "./screens/stops/stops-screen";
@@ -110,10 +111,11 @@ export class App {
       case "account":
         return accountScreen({
           user,
-          signature: this.signature,
           onSignOut: () => this.auth.signOut(),
           onDeleteAccount: () => this.deleteAccount(),
         });
+      case "settings":
+        return settingsScreen({ signature: this.signature });
       case "voice":
         return voiceScreen();
       case "signature":
