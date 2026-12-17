@@ -39,6 +39,7 @@ This is legal information, not legal advice.
 - `phone-search`: https://www.law.cornell.edu/supremecourt/text/13-132, checked 2026-12-17 (573 U.S. 373 confirmed from https://supreme.justia.com/cases/federal/us/573/373/). No New York rule on phone searches beyond Riley was found.
 - `immigration-status-nyc`: Executive Order 41 of 2003, official scan https://www.nyc.gov/assets/immigrants/downloads/pdf/eo-41.pdf (image only, no text layer); text read from the AILA copy https://www.aila.org/library/nyc-exec-order-prohibits-inquiries-imm-status, checked 2026-12-17. Described in the present tense, with no note of repeal, on https://www.nyc.gov/site/immigrants/about/legal-library.page. The "you can stay silent" part rests on `right-to-stay-silent` (Berkemer).
 - `traffic-ticket-nyc`: https://www.nysenate.gov/legislation/laws/VAT/226 and https://dmv.ny.gov/tickets/plead-or-pay-new-york-city-nyc-tvb-traffic-tickets, checked 2026-12-17. No source was found on whether the driver must sign the ticket at the roadside, so the section says nothing about signing.
+- `false-citizenship-claim`: https://www.law.cornell.edu/uscode/text/18/911, checked 2026-12-17 (only amendment listed is 1994, to the fine wording)
 
 ## Notes
 

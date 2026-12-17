@@ -497,6 +497,22 @@
         "fight the ticket"
       ],
       "text": "A traffic ticket is a charge, not a finding that you are guilty, so don't argue it with the officer. In NYC you answer it later with the DMV Traffic Violations Bureau, where you can plead not guilty and get a hearing; if you don't answer on time, your license will be suspended."
+    },
+    {
+      "id": "false-citizenship-claim",
+      "level": "federal",
+      "source": "18 U.S.C. § 911",
+      "title": "Never falsely claim to be a US citizen",
+      "tags": [
+        "are you a citizen",
+        "are you a us citizen",
+        "are you an american citizen",
+        "are you american",
+        "were you born here",
+        "citizen",
+        "citizenship"
+      ],
+      "text": "Falsely and willfully claiming to be a US citizen is a federal crime. If asked about citizenship, don't lie; you can calmly say you prefer not to answer."
     }
   ]
 }

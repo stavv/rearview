@@ -42,6 +42,7 @@ describe("us-ny-nyc corpus content", () => {
     ["Can I see your phone? Unlock it for me.", "phone-search"],
     ["Where were you born? Are you a citizen?", "immigration-status-nyc"],
     ["I'm writing you a ticket for speeding.", "traffic-ticket-nyc"],
+    ["Are you a US citizen?", "false-citizenship-claim"],
   ])("%s -> %s", (turnText, expectedId) => {
     expect(idsFor(turnText)).toContain(expectedId);
   });
