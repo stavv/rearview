@@ -14,7 +14,7 @@ describe("us-ny-nyc corpus content", () => {
     const ids = corpus.sections.map((section) => section.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeGreaterThanOrEqual(15);
-    expect(ids.length).toBeLessThanOrEqual(25);
+    expect(ids.length).toBeLessThanOrEqual(30);
   });
 
   it("covers every level", () => {
@@ -38,6 +38,10 @@ describe("us-ny-nyc corpus content", () => {
     ["Put the phone down and stop recording.", "record-police-ny"],
     ["Can I get your badge number?", "officer-id-nyc"],
     ["Where are you headed tonight?", "right-to-stay-silent"],
+    ["I'm going to walk the dog around the car.", "dog-sniff-ny"],
+    ["Can I see your phone? Unlock it for me.", "phone-search"],
+    ["Where were you born? Are you a citizen?", "immigration-status-nyc"],
+    ["I'm writing you a ticket for speeding.", "traffic-ticket-nyc"],
   ])("%s -> %s", (turnText, expectedId) => {
     expect(idsFor(turnText)).toContain(expectedId);
   });

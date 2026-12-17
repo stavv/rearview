@@ -421,6 +421,82 @@
         "name and badge"
       ],
       "text": "If an NYPD officer frisks you, searches you or your car, or stops you at a checkpoint, the officer must give their name, rank and command, explain the reason, and offer a business card at the end if there is no arrest or summons."
+    },
+    {
+      "id": "dog-sniff-ny",
+      "level": "state",
+      "source": "People v. Devone, 15 N.Y.3d 106 (2010)",
+      "title": "A dog sniff of the car needs founded suspicion",
+      "tags": [
+        "dog",
+        "drug dog",
+        "k9",
+        "k 9",
+        "sniff",
+        "canine",
+        "dog sniff",
+        "dog around the car",
+        "walk the dog around"
+      ],
+      "text": "In New York, a drug dog sniffing the outside of a stopped car counts as a search, so police need a founded suspicion that crime is afoot. You can calmly say you do not consent; don't interfere with the dog, and a lawyer can challenge the sniff later."
+    },
+    {
+      "id": "phone-search",
+      "level": "federal",
+      "source": "Riley v. California, 573 U.S. 373 (2014)",
+      "title": "Searching your phone needs a warrant",
+      "tags": [
+        "can i see your phone",
+        "give me your phone",
+        "hand me your phone",
+        "let me see your phone",
+        "unlock your phone",
+        "unlock the phone",
+        "passcode",
+        "password",
+        "look through your phone",
+        "search your phone",
+        "cell phone"
+      ],
+      "text": "Police generally need a warrant to look through the data on your phone, even after an arrest, unless there is an emergency. If asked to unlock it or let them look, you can calmly say, \"I do not consent to a search of my phone.\""
+    },
+    {
+      "id": "immigration-status-nyc",
+      "level": "city",
+      "source": "NYC Executive Order 41 (2003) § 4(a)",
+      "title": "Questions about immigration status",
+      "tags": [
+        "where were you born",
+        "where are you from",
+        "what country are you from",
+        "are you a citizen",
+        "are you a us citizen",
+        "are you legal",
+        "immigration status",
+        "immigration",
+        "green card",
+        "visa",
+        "ice"
+      ],
+      "text": "NYC policy says police officers should not ask about your immigration status unless they are investigating a crime other than status alone. You don't have to say where you were born or what your status is; you can calmly say you prefer not to answer."
+    },
+    {
+      "id": "traffic-ticket-nyc",
+      "level": "state",
+      "source": "NY VTL § 226; NY DMV, Plead to or pay NYC (TVB) traffic tickets",
+      "title": "Getting a traffic ticket",
+      "tags": [
+        "ticket",
+        "traffic ticket",
+        "summons",
+        "citation",
+        "writing you a ticket",
+        "giving you a ticket",
+        "here's your ticket",
+        "speeding ticket",
+        "fight the ticket"
+      ],
+      "text": "A traffic ticket is a charge, not a finding that you are guilty, so don't argue it with the officer. In NYC you answer it later with the DMV Traffic Violations Bureau, where you can plead not guilty and get a hearing; if you don't answer on time, your license will be suspended."
     }
   ]
 }

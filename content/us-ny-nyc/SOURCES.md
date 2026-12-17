@@ -35,7 +35,12 @@ This is legal information, not legal advice.
 - `record-police-ny`: https://www.nysenate.gov/legislation/laws/CVR/79-P, checked 2026-12-15
 - `record-police-nyc`: Local Law 67 of 2020, https://intro.nyc/local-laws/2020-67 (enacted text, adds § 14-189), checked 2026-12-15
 - `officer-id-nyc`: Local Law 54 of 2018, https://legistar.council.nyc.gov/LegislationDetail.aspx?ID=1681129&GUID=F650527A-AA60-49DB-8A02-97E9C4A0CBDE (enacted text, adds § 14-174), checked 2026-12-15
+- `dog-sniff-ny`: https://www.law.cornell.edu/nyctap/I10_0101.htm, checked 2026-12-17 (the page is the slip opinion, 2010 NY Slip Op 04828; 15 N.Y.3d 106 confirmed from later court citations). Extends `stop-length` (Rodriguez, which stops a stop from being made longer for a dog): New York also needs founded suspicion for the sniff itself.
+- `phone-search`: https://www.law.cornell.edu/supremecourt/text/13-132, checked 2026-12-17 (573 U.S. 373 confirmed from https://supreme.justia.com/cases/federal/us/573/373/). No New York rule on phone searches beyond Riley was found.
+- `immigration-status-nyc`: Executive Order 41 of 2003, official scan https://www.nyc.gov/assets/immigrants/downloads/pdf/eo-41.pdf (image only, no text layer); text read from the AILA copy https://www.aila.org/library/nyc-exec-order-prohibits-inquiries-imm-status, checked 2026-12-17. Described in the present tense, with no note of repeal, on https://www.nyc.gov/site/immigrants/about/legal-library.page. The "you can stay silent" part rests on `right-to-stay-silent` (Berkemer).
+- `traffic-ticket-nyc`: https://www.nysenate.gov/legislation/laws/VAT/226 and https://dmv.ny.gov/tickets/plead-or-pay-new-york-city-nyc-tvb-traffic-tickets, checked 2026-12-17. No source was found on whether the driver must sign the ticket at the roadside, so the section says nothing about signing.
 
 ## Notes
 
 - The official NYC Administrative Code site (codelibrary.amlegal.com) refused the fetch. The three NYC sections were checked against the enacted local laws on the NYC Council site instead. Later amendments to these sections may not be shown there.
+- Immigration rules in NYC are in flux in 2026: the US sued the City over its sanctuary laws, and Int. 515-2026 (in committee) would repeal Admin. Code §§ 9-131, 9-205, 10-178 and 14-154. `immigration-status-nyc` cites only EO 41. Check it again before each release.
