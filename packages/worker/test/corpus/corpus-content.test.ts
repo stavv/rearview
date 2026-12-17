@@ -54,7 +54,8 @@ describe("us-ny-nyc corpus content", () => {
   });
 
   it("has no calm or hands-visible reminders in sections", () => {
-    const reminder = /\bcalm|slowly|hands visible|hands where/i;
+    const reminder =
+      /\bcalm|\bslow|\bhands (visible|where|in view)|\bkeep your hands/i;
     const withReminder = corpus.sections
       .filter((section) => reminder.test(section.text))
       .map((section) => section.id);
@@ -71,11 +72,16 @@ describe("us-ny-nyc corpus content", () => {
     "My Visa card is in the glovebox.",
     "Watch out for ice on the road.",
     "I forgot my password again.",
-  ])("does not match immigration or phone sections: %s", (turnText) => {
-    const ids = idsFor(turnText);
-    expect(ids).not.toContain("immigration-status-nyc");
-    expect(ids).not.toContain("phone-search");
-  });
+    "My mom is a senior citizen.",
+  ])(
+    "does not match immigration, citizenship or phone sections: %s",
+    (turnText) => {
+      const ids = idsFor(turnText);
+      expect(ids).not.toContain("immigration-status-nyc");
+      expect(ids).not.toContain("false-citizenship-claim");
+      expect(ids).not.toContain("phone-search");
+    },
+  );
 
   it("finds nothing for small talk", () => {
     expect(idsFor("Have a good night.")).toEqual([]);
