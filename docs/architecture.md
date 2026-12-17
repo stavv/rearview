@@ -174,7 +174,7 @@ The Workers plan stays Free (Paid is $5/month). AI use past the free daily Neuro
 
 - **Workers AI: 10,000 free Neurons/day.** Past that, calls are paid from the gateway's credits (see AI Gateway above), so keep prompts tight.
   - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min, so about 200 min of transcription a day before any LLM calls.
-  - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop is about half the Free plan's day.
+  - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop uses about half of the free daily Neurons.
   - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
 - **Workers:** 100k requests/day, 10 ms CPU per request. Static assets are free.
 - **Durable Objects:** the Free plan supports only SQLite-backed DOs (`new_sqlite_classes`). Free with limits; hitting a limit causes errors, not charges.
