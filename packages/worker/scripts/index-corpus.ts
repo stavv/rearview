@@ -168,7 +168,7 @@ async function main(): Promise<void> {
     }
     const unchanged = entries.length - toUpsert.length;
     console.log(
-      `${INDEX_NAME}: ${toUpsert.length} embedded and upserted, ${unchanged} unchanged, ${changes.remove.length} removed. Changes are queryable within a few seconds.`,
+      `${INDEX_NAME}: ${toUpsert.length} embedded and upserted, ${unchanged} unchanged, ${changes.remove.length} removed. Vectorize applies changes in the background; they can take a few minutes to show (check with "wrangler vectorize info").`,
     );
   } finally {
     await proxy.dispose();
