@@ -14,7 +14,7 @@ describe("us-ny-nyc corpus content", () => {
     const ids = corpus.sections.map((section) => section.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeGreaterThanOrEqual(15);
-    expect(ids.length).toBeLessThanOrEqual(30);
+    expect(ids.length).toBeLessThanOrEqual(35);
   });
 
   it("covers every level", () => {
@@ -43,6 +43,7 @@ describe("us-ny-nyc corpus content", () => {
     ["Where were you born? Are you a citizen?", "immigration-status-nyc"],
     ["I'm writing you a ticket for speeding.", "traffic-ticket-nyc"],
     ["Are you a US citizen?", "false-citizenship-claim"],
+    ["Show me your green card.", "alien-registration-card"],
   ])("%s -> %s", (turnText, expectedId) => {
     expect(idsFor(turnText)).toContain(expectedId);
   });

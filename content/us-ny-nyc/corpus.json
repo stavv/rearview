@@ -513,6 +513,21 @@
         "citizenship"
       ],
       "text": "Falsely and willfully claiming to be a US citizen is a federal crime. If asked about citizenship, don't lie; you can calmly say you prefer not to answer."
+    },
+    {
+      "id": "alien-registration-card",
+      "level": "federal",
+      "source": "8 U.S.C. § 1304(e)",
+      "title": "Noncitizens must carry their registration card",
+      "tags": [
+        "green card",
+        "show me your green card",
+        "immigration papers",
+        "immigration documents",
+        "registration card",
+        "alien registration"
+      ],
+      "text": "Federal law says noncitizens 18 and older must always carry the immigration registration document issued to them, such as a green card. This law is about carrying it; you can still calmly say you prefer not to answer questions about your status."
     }
   ]
 }
