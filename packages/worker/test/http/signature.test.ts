@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import {
+  SIGNATURE_MAX_MS,
   SIGNATURE_PHRASE,
   type SignatureCheckResponse,
 } from "@rearview/shared";
@@ -129,7 +130,10 @@ describe("POST /api/signature/check", () => {
     const { stt } = hearing(SIGNATURE_PHRASE);
     const bad = await check(checkRequest(new Uint8Array([1, 2, 3])), stt);
     expect(bad.status).toBe(400);
-    const long = await check(checkRequest(encodeWav(tone(31_000, 0.2))), stt);
+    const long = await check(
+      checkRequest(encodeWav(tone(SIGNATURE_MAX_MS + 1000, 0.2))),
+      stt,
+    );
     expect(long.status).toBe(413);
   });
 

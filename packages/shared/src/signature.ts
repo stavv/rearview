@@ -22,8 +22,8 @@ export const SIGNATURE_PHRASE = SIGNATURE_LINES.join(" ");
 /** Shorter recordings can't hold the whole phrase. */
 export const SIGNATURE_MIN_MS = 6000;
 
-/** The client stops recording here; the server refuses anything longer. */
-export const SIGNATURE_MAX_MS = 30_000;
+/** The client stops recording here; the server refuses anything longer. Room for slow readers tapping Next. */
+export const SIGNATURE_MAX_MS = 45_000;
 
 /**
  * accepted: the phrase was heard. unclear: too few of its words were heard.

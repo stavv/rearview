@@ -2,13 +2,12 @@ import { SIGNATURE_LINES, type SignatureCheck } from "@rearview/shared";
 import { ApiError } from "../api/api";
 import { VoiceRecorder } from "../audio/voice-recorder";
 import { routes } from "../router";
-import { LineFollower } from "../signature/line-follower";
 import type { VoiceSignature } from "../signature/signature-store";
 import { h, header, type Screen } from "../ui/dom";
 
 /*
- * Records the voice signature: the user reads a few fixed lines, teleprompter style, the server
- * checks the recording holds them, and only then is it saved on this phone. Opened in setup (after sign-in, or from the
+ * Records the voice signature: the user reads a few fixed lines, one at a time, tapping Next
+ * after each; the server checks the recording holds them, and only then is it saved on this phone. Opened in setup (after sign-in, or from the
  * locked Home) or from Settings, where an old signature stays until a new one is saved.
  */
 
@@ -35,11 +34,9 @@ type State =
   | { kind: "saved" }
   | { kind: "failed"; failure: Failure };
 
-/** Shown under the lines while recording. */
-export function lineHint(isLast: boolean): string {
-  return isLast
-    ? "Last line. Tap Stop when you finish."
-    : "Wrong line? Tap the one you are reading.";
+/** The main button while recording: Next, then Done on the last line, which ends the recording. */
+export function nextLabel(line: number, lineCount: number): "Next" | "Done" {
+  return line >= lineCount - 1 ? "Done" : "Next";
 }
 
 const FAILURES: Record<Failure, { title: string; text: string }> = {
@@ -86,7 +83,8 @@ export function signatureScreen({
   /** The last recording, kept so "Try again" can re-check it after a network failure. */
   let lastWav: Uint8Array<ArrayBuffer> | null = null;
   let disposed = false;
-  let follower: LineFollower | null = null;
+  /** The line being read while recording. */
+  let line = 0;
 
   const why = h(
     "p",
@@ -105,40 +103,49 @@ export function signatureScreen({
   const intro = h(
     "p",
     { class: "sig-intro" },
-    "Read these lines out loud, at your normal pace. It helps the summary tell your voice from the officer’s. ",
+    "Read 5 short lines out loud, one at a time. Tap Next after each. It helps the summary tell your voice from the officer’s. ",
     whyButton,
   );
 
   const status = existing === null ? null : statusCard(existing);
-  const lineButtons = SIGNATURE_LINES.map((text, k) => {
-    const button = h(
-      "button",
-      { class: "sig-line", type: "button", disabled: true },
-      text,
-    );
-    button.addEventListener("click", () => {
-      if (follower === null) return;
-      follower.jumpTo(k);
-      showLines();
-    });
-    return button;
-  });
-  const phrase = h("div", { class: "sig-phrase" }, ...lineButtons);
-  const hint = h("p", { class: "sig-hint", hidden: true });
+  // Before recording: all lines, so the user knows what is coming.
+  const phrase = h(
+    "div",
+    { class: "sig-phrase" },
+    ...SIGNATURE_LINES.map((text) => h("p", { class: "sig-line" }, text)),
+  );
 
-  /** Marks the line being read, and the ones already read, while recording. */
-  function showLines(): void {
-    const current = follower?.current ?? null;
-    for (const [k, button] of lineButtons.entries()) {
-      const isCurrent = current === k;
-      button.disabled = current === null;
-      button.classList.toggle("is-current", isCurrent);
-      button.classList.toggle("is-done", current !== null && k < current);
-      if (isCurrent) button.setAttribute("aria-current", "step");
-      else button.removeAttribute("aria-current");
+  // While recording: one line at a time, with progress.
+  const dots = SIGNATURE_LINES.map(() => h("span", { class: "sig-dot" }));
+  const stepLabel = h("span", { class: "sig-step" });
+  const sentence = h("p", { class: "sig-sentence", "aria-live": "polite" });
+  const prompter = h(
+    "div",
+    { class: "sig-prompter" },
+    h(
+      "div",
+      { class: "sig-progress" },
+      h("span", { class: "sig-dots", "aria-hidden": "true" }, ...dots),
+      stepLabel,
+    ),
+    sentence,
+  );
+
+  function showLine(): void {
+    sentence.textContent = SIGNATURE_LINES[line] ?? "";
+    stepLabel.textContent = `${line + 1} of ${SIGNATURE_LINES.length}`;
+    for (const [k, dot] of dots.entries()) {
+      dot.classList.toggle("is-done", k < line);
+      dot.classList.toggle("is-current", k === line);
     }
-    hint.hidden = follower === null;
-    if (follower !== null) hint.textContent = lineHint(follower.isLast);
+    const label = nextLabel(line, SIGNATURE_LINES.length);
+    nextButton.textContent = label;
+    nextButton.setAttribute(
+      "aria-label",
+      label === "Done" ? "Done, stop recording" : "Next line",
+    );
+    // Hidden from view but kept in place, so Next doesn't move on the first line.
+    backButton.style.visibility = line === 0 ? "hidden" : "visible";
   }
 
   // Stage: the middle of the screen; announced to screen readers.
@@ -196,20 +203,25 @@ export function signatureScreen({
     recordButton,
     recordCaption,
   );
-  const stopButton = h(
+  const nextButton = h(
+    "button",
+    { class: "primary wide sig-next", type: "button" },
+    "Next",
+  );
+  const backButton = h(
     "button",
     {
-      class: "sig-round sig-stop",
+      class: "link-button sig-back",
       type: "button",
-      "aria-label": "Stop recording",
+      "aria-label": "Back to the previous line",
     },
-    h("span", { class: "sig-stop-square" }),
+    "‹ Back",
   );
-  const stopGroup = h(
+  const readingActions = h(
     "div",
-    { class: "sig-round-group" },
-    stopButton,
-    h("span", { class: "sig-caption" }, "Stop"),
+    { class: "sig-reading-actions" },
+    nextButton,
+    backButton,
   );
   const doneLink = h(
     "a",
@@ -247,15 +259,13 @@ export function signatureScreen({
     intro.hidden = state.kind !== "intro";
     if (state.kind !== "intro") why.hidden = true;
     if (status !== null) status.el.hidden = state.kind !== "intro";
-    phrase.hidden = !(canRecord || state.kind === "recording");
-    phrase.classList.toggle("is-recording", state.kind === "recording");
-    if (state.kind !== "recording") follower = null;
-    showLines();
+    phrase.hidden = !canRecord;
+    prompter.hidden = state.kind !== "recording";
     recording.hidden = state.kind !== "recording";
     checking.hidden = state.kind !== "checking";
     result.hidden = state.kind !== "saved" && failed === null;
     recordGroup.hidden = !canRecord;
-    stopGroup.hidden = state.kind !== "recording";
+    readingActions.hidden = state.kind !== "recording";
     doneLink.hidden = state.kind !== "saved";
     offlineActions.hidden = !isKept(failed);
     keepNote.hidden = !(existing !== null && state.kind === "intro");
@@ -304,10 +314,7 @@ export function signatureScreen({
     recordButton.disabled = true;
     error.hidden = true;
     VoiceRecorder.start(context, {
-      onLevel: (level) => {
-        setLevel(level);
-        if (follower?.onLevel(level, performance.now())) showLines();
-      },
+      onLevel: setLevel,
       onFull: () => {
         void finish();
       },
@@ -318,7 +325,8 @@ export function signatureScreen({
           return;
         }
         recorder = started;
-        follower = new LineFollower(SIGNATURE_LINES.length);
+        line = 0;
+        showLine();
         recordStartedAt = Date.now();
         elapsed.textContent = "0:00";
         setLevel(0);
@@ -337,7 +345,7 @@ export function signatureScreen({
       });
   });
 
-  /** Never rejects: both the Stop tap and a full recording call it without waiting. */
+  /** Never rejects: both the Done tap and a full recording call it without waiting. */
   async function finish(): Promise<void> {
     const current = recorder;
     if (current === null) return;
@@ -387,8 +395,19 @@ export function signatureScreen({
     if (!disposed) show({ kind: "saved" });
   }
 
-  stopButton.addEventListener("click", () => {
-    void finish();
+  nextButton.addEventListener("click", () => {
+    if (line >= SIGNATURE_LINES.length - 1) {
+      void finish();
+      return;
+    }
+    line++;
+    showLine();
+  });
+  backButton.addEventListener("click", () => {
+    // Only the line shown goes back; the recording keeps going.
+    if (line === 0) return;
+    line--;
+    showLine();
   });
   retryCheck.addEventListener("click", () => {
     if (lastWav !== null) void runCheck(lastWav);
@@ -408,13 +427,13 @@ export function signatureScreen({
       why,
       status?.el,
       phrase,
-      hint,
+      prompter,
       stage,
       h(
         "div",
         { class: "sig-actions" },
         recordGroup,
-        stopGroup,
+        readingActions,
         doneLink,
         offlineActions,
         keepNote,

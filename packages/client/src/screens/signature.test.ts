@@ -1,13 +1,13 @@
 import { SIGNATURE_LINES, SIGNATURE_PHRASE } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
-import { lineHint } from "./signature";
+import { nextLabel } from "./signature";
 
-// No DOM here: the line highlighting and taps are checked by hand on a phone. The pause
-// detection behind them is tested in line-follower.test.ts.
+// No DOM here: the one-line-at-a-time screen and its buttons are checked by hand on a phone.
 describe("Voice signature lines", () => {
-  it("the hint tells the user to tap Stop on the last line", () => {
-    expect(lineHint(false)).toMatch(/Tap the one you are reading/);
-    expect(lineHint(true)).toMatch(/Tap Stop/);
+  it("the main button says Next, then Done on the last line", () => {
+    expect(nextLabel(0, 5)).toBe("Next");
+    expect(nextLabel(3, 5)).toBe("Next");
+    expect(nextLabel(4, 5)).toBe("Done");
   });
 
   it("the server checks the same words the screen shows", () => {
