@@ -7,6 +7,19 @@ function positiveInteger(name: string, raw: string): number {
   return value;
 }
 
+/**
+ * SIGNATURE_CHECK: "on" checks voice signatures with speech-to-text and counts the daily limit;
+ * "off" accepts any recording that isn't too short or quiet. Off is for trying the signature
+ * screen without spending checks. A bad value is a deploy mistake, so it fails loudly.
+ */
+export function signatureCheckOn(env: Env): boolean {
+  if (env.SIGNATURE_CHECK === "on") return true;
+  if (env.SIGNATURE_CHECK === "off") return false;
+  throw new Error(
+    `SIGNATURE_CHECK must be "on" or "off", got "${env.SIGNATURE_CHECK}"`,
+  );
+}
+
 export function interruptTimeoutMs(env: Env): number {
   return positiveInteger("INTERRUPT_TIMEOUT_MS", env.INTERRUPT_TIMEOUT_MS);
 }

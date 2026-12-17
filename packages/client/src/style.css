@@ -1277,17 +1277,105 @@ dialog.live-sheet .muted {
 }
 
 .sig-phrase {
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
   border-radius: var(--radius);
   background: var(--card);
   border: 2px solid var(--divider);
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1.45;
 }
 
-.sig-phrase.is-recording {
-  border-color: var(--danger);
+.sig-phrase[hidden] {
+  display: none;
+}
+
+.sig-line {
+  margin: 0;
+  padding: 4px 0;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* While recording: one line at a time, with progress dots. */
+.sig-prompter {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 20px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 2px solid var(--danger);
+}
+
+.sig-prompter[hidden] {
+  display: none;
+}
+
+.sig-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sig-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.sig-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--divider);
+  transition:
+    width 0.25s,
+    background-color 0.25s;
+}
+
+.sig-dot.is-done {
+  background: var(--accent);
+}
+
+.sig-dot.is-current {
+  width: 22px;
+  background: var(--text);
+}
+
+.sig-step {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Room for two lines, so the buttons below don't move between lines. */
+.sig-sentence {
+  margin: 0;
+  min-height: 84px;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.sig-reading-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sig-reading-actions[hidden] {
+  display: none;
+}
+
+.sig-next {
+  min-height: 64px;
+  font-size: 1.1875rem;
+}
+
+.sig-back {
+  min-height: 44px;
+  color: var(--muted);
 }
 
 .sig-stage {
@@ -1382,6 +1470,12 @@ dialog.live-sheet .muted {
   color: #f2a0a0;
 }
 
+/* Couldn't check: nothing is wrong with the recording, so not red. */
+.sig-result.kept .sig-result-icon {
+  background: var(--card);
+  color: var(--accent);
+}
+
 .sig-result-title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -1435,18 +1529,6 @@ dialog.live-sheet .muted {
   height: 32px;
 }
 
-.sig-stop {
-  border: 2px solid var(--danger);
-  background: transparent;
-}
-
-.sig-stop-square {
-  width: 26px;
-  height: 26px;
-  border-radius: 5px;
-  background: var(--danger);
-}
-
 .sig-caption {
   font-size: 0.875rem;
   color: var(--muted);
@@ -1474,8 +1556,18 @@ dialog.live-sheet .muted {
   }
 }
 
+/* With Reduce Motion on, the spinner pulses instead of turning, so it still shows work going on. */
+@keyframes sig-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sig-spinner,
+  .sig-spinner {
+    animation: sig-pulse 1.2s ease-in-out infinite;
+  }
+
   .sig-rec-dot {
     animation: none;
   }

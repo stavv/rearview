@@ -104,6 +104,21 @@ export async function checkSignature(
   return answer(judgePhrase(heard));
 }
 
+/**
+ * POST with SIGNATURE_CHECK off: accepts any recording that isn't too short or quiet, without
+ * speech-to-text or the daily limit.
+ */
+export async function acceptSignatureUnchecked(
+  request: Request,
+): Promise<Response> {
+  const body = await readSignature(request);
+  if ("response" in body) return body.response;
+  const response: SignatureCheckResponse = {
+    result: isTooQuiet(body.pcm) ? "quiet" : "accepted",
+  };
+  return json(response, 200);
+}
+
 /** PUT: stores this stop's copy of the voice signature, for the summary. */
 export async function putSignature(
   env: Env,

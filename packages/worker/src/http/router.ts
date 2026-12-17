@@ -1,4 +1,5 @@
 import { gatewayRun } from "../ai/gateway-run";
+import { signatureCheckOn } from "../config";
 import { workersAiSpeechToText } from "../speech/whisper";
 import type { AuthConfig } from "./auth/verify-token";
 import { authenticate } from "./authenticate";
@@ -6,7 +7,11 @@ import { error, notFound, pageNotFound } from "./responses";
 import { deleteAccount } from "./routes/account";
 import { getAudio } from "./routes/audio";
 import { createEncounter, deleteEncounter } from "./routes/encounter";
-import { checkSignature, putSignature } from "./routes/signature";
+import {
+  acceptSignatureUnchecked,
+  checkSignature,
+  putSignature,
+} from "./routes/signature";
 import { listStops } from "./routes/stops";
 import { getSummary } from "./routes/summary";
 
@@ -48,6 +53,7 @@ export async function handleRequest(
     if (request.method !== "POST") return error("Method not allowed", 405);
     const user = await authenticate(request, auth);
     if ("response" in user) return user.response;
+    if (!signatureCheckOn(env)) return acceptSignatureUnchecked(request);
     return checkSignature(
       request,
       workersAiSpeechToText(
