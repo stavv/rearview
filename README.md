@@ -12,7 +12,7 @@ During a stop, Rearview listens and gives the driver short, calm lines: what the
 
 ## The problem
 
-A traffic stop is stressful, and most people don't remember their rights in the moment. A phone that talks to the officer can make things worse. Afterwards, people can't recall exactly what was said, and that is what a lawyer needs.
+Most people aren't lawyers: they don't know their rights in a traffic stop, and the stress makes it harder to think. A phone that talks to the officer can make things worse. Afterwards, people can't recall exactly what was said, and that is what a lawyer needs.
 
 - **Talks only to the user**, never to the officer.
 - **Hands-free:** one tap on Start, one confirmed Stop. In between, the screen can look like a music player.
