@@ -2,7 +2,7 @@ import type { DegradedReason } from "@rearview/shared";
 
 /** Every line Rearview says on its own. Coaching lines come from the server. */
 export const LINES = {
-  start: "Stay calm and relaxed. Rearview is listening.",
+  start: "Stay calm, keep your hands visible. Rearview is listening.",
   heartbeat: "Still listening.",
   lost: "I've lost connection. Stay calm, keep your hands visible.",
   recovered: "Connected again.",

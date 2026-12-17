@@ -13,7 +13,7 @@ sequenceDiagram
 
     Note over C: Start tapped
     C->>C: encounterId = new UUID
-    C->>C: start AudioWorklet into local buffer, Wake Lock, shows "Stay calm and relaxed. Rearview is listening."
+    C->>C: start AudioWorklet into local buffer, Wake Lock, shows "Stay calm, keep your hands visible. Rearview is listening."
     C->>W: POST /api/encounters/{id} (Authorization: Bearer Firebase ID token)
     W->>W: verify ID token with jose (iss, aud, exp, sub); owner = user ID
     alt token invalid or expired
@@ -109,7 +109,7 @@ sequenceDiagram
         end
     end
     D-->>C: ws: degraded { reason: quota | llm_timeout | stt_failed }
-    C->>C: speak once: static safe line
+    C->>C: show the static safe line, once per kind of failure per stop
 ```
 
 The DO keeps logging audio to R2 even when STT or the LLM fails, so the archive stays complete.

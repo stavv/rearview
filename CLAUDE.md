@@ -13,11 +13,12 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 - **Speak only to the user, never to the officer.** No output aimed at the officer, no arguing, no "lawyer voice". A phone talking back can make a stop worse.
 - **Legal information, not legal advice.** A short disclaimer in the UI and README. Never claim to be a lawyer.
 - **Answer from the curated corpus only** (`content/{jurisdiction}`) and cite the section used. If the corpus doesn't cover it, stay silent: no filler lines. Never invent law.
-- **Safety, briefly:** never coach resisting or arguing; an unlawful search is challenged later through a lawyer. The "stay calm, hands visible" reminder is only in the start and failure lines, not in every coaching line.
+- **Safety, briefly:** never coach physical resistance (even to a search that seems unlawful) or arguing; challenge it later through a lawyer. The "stay calm, hands visible" reminder is only in the start and failure lines, not in every coaching line.
 - **Short output:** at most 1–2 sentences per turn during a live stop.
 - **v1 scope: New York City, traffic stops only.** Rights come from three levels (federal, NY State, NYC), and each corpus section is tagged with its level and source. Adding a jurisdiction means adding content, with no code changes.
 - **Hands-free:** a tap on Start, a confirmed Stop, and nothing in between. No text input. The web app shows coaching on screen (on iPhone, speech mutes the mic) and the user only glances at it; a native app would speak into one earbud.
-- **Never lose what was recorded.** Audio stays on the phone until the server confirms it is stored. A stop that goes silent closes as `interrupted` and is still summarized; late audio is still stored.
+- **Accounts:** Google sign-in is required before Start, but Start never waits for the network. The WebSocket opens with a single-use ticket, never a token in the URL. See [docs/architecture.md](docs/architecture.md#accounts).
+- **Never lose what was recorded.** Audio stays on the phone until the server confirms it is stored. A stop that goes silent closes as `interrupted` after a configured timeout and is still summarized; late audio is still stored and the summary is re-run.
 - **Keep recording when AI fails.** If STT, the LLM or the AI quota fails, keep archiving audio and give the user one static safe line, once per kind of failure.
 - **Never guess who spoke.** Unclear lines are `unattributed`.
 - **Recording is always on.** Recording legality is out of scope (README limitations, one line).
