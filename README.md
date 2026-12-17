@@ -60,8 +60,10 @@ flowchart LR
 
 ## How it works
 
-- **Audio in windows.** The phone cuts the audio into ~5 s WAV windows at quiet points and keeps each one until the server confirms it is stored in R2. One Durable Object per stop is the only writer, so ordering, duplicates and the timeout need no locks.
-- **Coaching per turn.** `Whisper` transcribes each window. A ~1 s pause ends a speaking turn. Officers don't say the corpus tags ("mind if I take a look inside?"), so the turn is embedded and Vectorize finds the closest sections by meaning; keyword matches are added and cover a slow or failed lookup. Then `Llama` answers with one cited line or nothing.
+- **Audio in windows.** The phone cuts the audio into ~5 s WAV windows at quiet points and keeps each one until the server confirms it is stored in R2.
+- **A Durable Object per stop.** One writer holds the WebSocket and the database, so ordering, deduplication and the timeout need no locks.
+- **Coaching per turn.** `Whisper` transcribes each window. A ~1 s pause ends a speaking turn. The turn is embedded, Vectorize finds the closest corpus sections (plus keyword matches), and `Llama` answers with one cited line or nothing.
+- **Vectorize plus keywords.** Officers don't say the tags ("mind if I take a look inside?"), so turns are matched by meaning. Vectorize holds only IDs; the text stays in git. Keyword matches cover a slow or failed lookup.
 - **Who said what.** At setup the user reads 5 short lines (their voice signature). After the stop, `nova-3` separates the voices of the whole stop with the signature in front, so the user's voice is known; the LLM names the other voices from what they said.
 - **Summary.** A Workflow with named, idempotent steps builds the conversation from the stored words and writes the overview. Each overview item points at a real line.
 - **AI Gateway.** Every Workers AI call goes through one gateway, with a spending cap and logs off. A lint rule blocks direct calls.
