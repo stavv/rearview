@@ -81,7 +81,6 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/flow.md](docs/flow.
 - **Voices are separated once, after the stop:** `nova-3` needs long audio to tell voices apart and costs about 10 times `Whisper`, so live coaching labels speakers from text.
 - **A Durable Object per stop:** one writer holds the WebSocket and the database, so ordering, deduplication and the timeout need no locks.
 - **Vectorize plus keywords:** officers don't say the tags ("mind if I take a look inside?"), so turns are matched by meaning. Vectorize holds only IDs; the text stays in git. Keyword matches cover a slow or failed lookup.
-- **Only cited lines, no filler:** generic "stay calm" lines buried the useful ones in testing, so they were dropped.
 
 ## Limitations
 
