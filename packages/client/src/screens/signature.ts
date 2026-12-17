@@ -2,6 +2,12 @@ import { SIGNATURE_LINES, type SignatureCheck } from "@rearview/shared";
 import { ApiError } from "../api/api";
 import { VoiceRecorder } from "../audio/voice-recorder";
 import { routes } from "../router";
+import {
+  canGoBack,
+  nextLabel,
+  nextStep,
+  previousLine,
+} from "../signature/line-steps";
 import type { VoiceSignature } from "../signature/signature-store";
 import { h, header, type Screen } from "../ui/dom";
 
@@ -33,11 +39,6 @@ type State =
   | { kind: "checking" }
   | { kind: "saved" }
   | { kind: "failed"; failure: Failure };
-
-/** The main button while recording: Next, then Done on the last line, which ends the recording. */
-export function nextLabel(line: number, lineCount: number): "Next" | "Done" {
-  return line >= lineCount - 1 ? "Done" : "Next";
-}
 
 const FAILURES: Record<Failure, { title: string; text: string }> = {
   unclear: {
@@ -146,7 +147,7 @@ export function signatureScreen({
       label === "Done" ? "Done, stop recording" : "Next line",
     );
     // Hidden from view but kept in place, so Next doesn't move on the first line.
-    backButton.style.visibility = line === 0 ? "hidden" : "visible";
+    backButton.style.visibility = canGoBack(line) ? "visible" : "hidden";
   }
 
   // Stage: the middle of the screen; announced to screen readers.
@@ -397,17 +398,17 @@ export function signatureScreen({
   }
 
   nextButton.addEventListener("click", () => {
-    if (line >= SIGNATURE_LINES.length - 1) {
+    const step = nextStep(line, SIGNATURE_LINES.length);
+    if (step.kind === "done") {
       void finish();
       return;
     }
-    line++;
+    line = step.line;
     showLine();
   });
   backButton.addEventListener("click", () => {
     // Only the line shown goes back; the recording keeps going.
-    if (line === 0) return;
-    line--;
+    line = previousLine(line);
     showLine();
   });
   retryCheck.addEventListener("click", () => {
