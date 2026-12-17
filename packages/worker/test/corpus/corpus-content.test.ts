@@ -73,6 +73,7 @@ describe("us-ny-nyc corpus content", () => {
     "Watch out for ice on the road.",
     "I forgot my password again.",
     "My mom is a senior citizen.",
+    "I pulled you over for using your cell phone.",
   ])(
     "does not match immigration, citizenship or phone sections: %s",
     (turnText) => {
