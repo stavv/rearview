@@ -79,8 +79,8 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/flow.md](docs/flow.
 
 - **Batch speech-to-text on 5 s windows, not streaming:** streaming costs about 18 times more. The price is latency: a line comes after the turn ends.
 - **Voices are separated once, after the stop:** `nova-3` needs long audio to tell voices apart and costs about 10 times `Whisper`, so live coaching labels speakers from text.
-- **A Durable Object per stop, not a shared database:** one writer holds the WebSocket and the stop's data, so ordering, deduplication and the timeout need no locks. The cost: nothing can query across stops, so each user needs their own Durable Object to list their stops.
-- **Matching by meaning, not only keywords:** officers don't say the tags ("mind if I take a look inside?"), so each turn is embedded and looked up in Vectorize. The cost: one more AI call before every coaching line, in Neurons and latency. Keyword matches still cover a slow or failed lookup.
+- **A Durable Object per stop:** one writer holds the WebSocket and the database, so ordering, deduplication and the timeout need no locks.
+- **Vectorize plus keywords:** officers don't say the tags ("mind if I take a look inside?"), so turns are matched by meaning. Vectorize holds only IDs; the text stays in git. Keyword matches cover a slow or failed lookup.
 
 ## Limitations
 
