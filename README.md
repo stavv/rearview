@@ -166,7 +166,7 @@ cd packages/worker && npx wrangler vectorize create rearview-corpus --dimensions
 cd packages/worker && npx wrangler vectorize create-metadata-index rearview-corpus --property-name=jurisdiction --type=string
 ```
 
-Fill the index, now and after every corpus change. It embeds only new or changed sections and deletes removed ones:
+Fill the index, now and after every corpus change. It embeds only new or changed sections and deletes removed ones. Vectorize applies the changes in the background, which can take a few minutes:
 
 ```bash
 npm run index-corpus -w @rearview/worker
