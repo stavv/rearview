@@ -56,8 +56,7 @@
     "AI_GATEWAY_ID": "rearview-gw",
     // "on": voice signatures are checked with speech-to-text, 5 checks a day per user.
     // "off": any recording that isn't too short or quiet is accepted (for trying the screen).
-    // Off only on feature/signature-teleprompter while the owner tries it; "on" before merge.
-    "SIGNATURE_CHECK": "off",
+    "SIGNATURE_CHECK": "on",
     "STT_MODEL": "@cf/openai/whisper-large-v3-turbo",
     // Llama 3.3 70B. The 8B model (@cf/meta/llama-3.1-8b-instruct) was retired on 2026-05-30.
     "LLM_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
