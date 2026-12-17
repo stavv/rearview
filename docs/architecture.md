@@ -160,13 +160,21 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 
 *v1:* dependencies `firebase` (client, auth module only) and `jose` (Worker).
 
-## Free plan limits and cost
+## AI Gateway
 
-v1 stays on the Workers Free plan unless its limits get in the way (Paid is $5/month).
+Every Workers AI call (Whisper, Llama, nova-3, embeddings, and the indexing script) goes through the AI Gateway `AI_GATEWAY_ID` (`rearview-gw`), with one helper (`gatewayRun`).
+- **Billing and cap:** the Workers plan stays Free. AI calls use the free 10,000 Neurons/day first, then the gateway's prepaid credits (Unified billing). The gateway's spending policy caps what the credits pay. A call refused by the spending cap counts as "AI limit reached": the stop gets the static safe line, and the voice signature check answers 429 ("Try again later"). The docs also don't say how the binding words that error, or whether policies apply to binding calls, so this needs a real test with a tiny cap.
+- **Missing gateway ID:** an empty `AI_GATEWAY_ID` fails each AI call with a clear logged error, not at startup, so audio is still stored.
+- **No logs:** each call sets `collectLog: false`, so the gateway never stores what was said during a stop.
+- **No cache:** caching stays off (the gateway default). It covers only text and image responses, and coaching turns never repeat.
 
-- **Workers AI: 10,000 Neurons/day.** This is the limit that bites. On Free it is a hard cap with no overage.
+## Limits and cost
+
+The Workers plan stays Free (Paid is $5/month). AI use past the free daily Neurons is paid from the AI Gateway's prepaid credits, up to its spending cap.
+
+- **Workers AI: 10,000 free Neurons/day.** Past that, calls are paid from the gateway's credits (see AI Gateway above), so keep prompts tight.
   - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min, so about 200 min of transcription a day before any LLM calls.
-  - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop is about half the Free plan's day.
+  - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop uses about half of the free daily Neurons.
   - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
 - **Workers:** 100k requests/day, 10 ms CPU per request. Static assets are free.
 - **Durable Objects:** the Free plan supports only SQLite-backed DOs (`new_sqlite_classes`). Free with limits; hitting a limit causes errors, not charges.

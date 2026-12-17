@@ -1,3 +1,4 @@
+import { gatewayRun } from "../ai/gateway-run";
 import { workersAiSpeechToText } from "../speech/whisper";
 import type { AuthConfig } from "./auth/verify-token";
 import { authenticate } from "./authenticate";
@@ -50,7 +51,7 @@ export async function handleRequest(
     return checkSignature(
       request,
       workersAiSpeechToText(
-        (model, inputs) => env.AI.run(model, inputs),
+        gatewayRun(env.AI, env.AI_GATEWAY_ID),
         env.STT_MODEL,
       ),
       {

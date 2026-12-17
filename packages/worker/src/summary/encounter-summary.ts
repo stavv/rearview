@@ -9,6 +9,7 @@ import type {
   EncounterSummary as Summary,
   SummaryLine,
 } from "@rearview/shared";
+import { gatewayRun } from "../ai/gateway-run";
 import type { RunModel } from "../ai/run-model";
 import { type Pcm16, parseWav } from "../audio/wav";
 import { audioKey, signatureKey } from "../config";
@@ -112,8 +113,9 @@ export class EncounterSummary extends WorkflowEntrypoint<
     await step.do("persist", () => session.saveSummary(summary));
   }
 
+  // Reads env per call, not when the Workflow is constructed.
   private readonly runModel: RunModel = (model, inputs) =>
-    this.env.AI.run(model, inputs);
+    gatewayRun(this.env.AI, this.env.AI_GATEWAY_ID)(model, inputs);
 
   /**
    * Voice spans of the stop, or null when there is nothing to separate or separation failed.

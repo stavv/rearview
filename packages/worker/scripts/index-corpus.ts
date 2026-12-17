@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { getPlatformProxy } from "wrangler";
-import type { RunModel } from "../src/ai/run-model";
+import { type AiWithGateway, gatewayRun } from "../src/ai/gateway-run";
 import { embed } from "../src/corpus/embed";
 import { parseCorpus } from "../src/corpus/parse";
 import type { CorpusSection } from "../src/corpus/types";
@@ -29,7 +29,8 @@ const CONTENT_DIR = new URL("../../../content/", import.meta.url);
 const BATCH = 50;
 
 interface IndexerEnv {
-  AI: { run: RunModel };
+  AI: AiWithGateway;
+  AI_GATEWAY_ID: string;
   CORPUS_INDEX: Pick<VectorizeIndexLike, "upsert" | "deleteByIds" | "getByIds">;
   EMBED_MODEL: string;
 }
@@ -145,7 +146,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < toUpsert.length; i += BATCH) {
       const batch = toUpsert.slice(i, i + BATCH);
       const vectors = await embed(
-        env.AI.run,
+        gatewayRun(env.AI, env.AI_GATEWAY_ID),
         env.EMBED_MODEL,
         batch.map((e) => e.text),
       );

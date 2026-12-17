@@ -26,7 +26,7 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 ## Docs
 
 - [docs/user-story.md](docs/user-story.md): the stop from the user's side (screens, what they hear).
-- [docs/architecture.md](docs/architecture.md): components, data model, accounts, models, free plan limits, "later" items.
+- [docs/architecture.md](docs/architecture.md): components, data model, accounts, models, AI Gateway and cost, "later" items.
 - [docs/flow.md](docs/flow.md): sequence diagrams of the calls between components.
 
 Design decisions go in these docs, not here.
@@ -46,10 +46,6 @@ Design decisions go in these docs, not here.
 - **Few dependencies.** Approved: `firebase` (client, auth only) and `jose` (Worker). Ask before adding others.
 - **No secrets in the repo.** Use `wrangler secret` and `.dev.vars` (gitignored). Never put an auth token in a URL.
 - **Prefer the official Cloudflare docs** (developers.cloudflare.com) over memory. Cloudflare APIs change often.
-
-## Budget
-
-Stay on the **Workers Free plan**. Workers AI's 10,000 Neurons/day is the limit that bites: keep prompts tight, cache where you can. Numbers are in [docs/architecture.md](docs/architecture.md#free-plan-limits-and-cost).
 
 ## Quality bar
 

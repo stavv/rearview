@@ -154,6 +154,8 @@ One-time setup:
 cd packages/worker && npx wrangler r2 bucket create rearview-audio
 ```
 
+Every Workers AI call goes through an AI Gateway. In the dashboard (**AI → AI Gateway**), create one named as `AI_GATEWAY_ID` in `wrangler.jsonc` (`rearview-gw`) and give it a spending policy to cap the cost. Calls from the Worker need no extra auth.
+
 The corpus index. Create the metadata index before any vectors go in, or filtering by jurisdiction won't work:
 
 ```bash
@@ -186,8 +188,8 @@ cd packages/worker && npx wrangler deploy --var FIREBASE_PROJECT_ID:your-project
 
 ## Tradeoffs
 
-- **Voices are separated once, after the stop.** nova-3 costs $0.0052 per audio minute, about 10 times Whisper (about 470 Neurons per minute, so a 10-minute stop uses about half the Free plan's day). It needs a long stretch of audio to tell voices apart: in a test, 12 s of two voices came back as one voice. So live coaching keeps Whisper on 5 s windows, and only the summary uses nova-3, on the whole stop.
-- **Batch speech-to-text on 5 s windows, not streaming.** Whisper turbo costs about 47 Neurons per audio minute, so about 200 minutes a day fit in the Free plan. Streaming STT (nova-3) costs about 18 times more. The price is latency: a coaching line comes after the turn ends and its window is transcribed.
+- **Voices are separated once, after the stop.** nova-3 costs $0.0052 per audio minute, about 10 times Whisper (about 470 Neurons per minute, so a 10-minute stop uses about half of the 10,000 free daily Neurons). It needs a long stretch of audio to tell voices apart: in a test, 12 s of two voices came back as one voice. So live coaching keeps Whisper on 5 s windows, and only the summary uses nova-3, on the whole stop.
+- **Batch speech-to-text on 5 s windows, not streaming.** Whisper turbo costs about 47 Neurons per audio minute, so about 200 minutes a day fit in the free daily Neurons; past that, calls are paid from the AI Gateway's credits, up to its cap. Streaming STT (nova-3) costs about 18 times more. The price is latency: a coaching line comes after the turn ends and its window is transcribed.
 - **A Durable Object per stop.** It gives one writer, the live WebSocket and the database in one place, so deduplication, ordering and the timeout need no locks. Speech-to-text, the LLM and storage sit behind small adapters; the session does not.
 - **Vectorize for the corpus, keywords kept.** Officers don't say the tags ("mind if I take a look inside?" has no "search"), so each turn is embedded (`bge-base-en-v1.5`) and Vectorize finds the closest sections. Curated keyword matches are added after them, so a stale or empty index loses nothing, and if the embedding or Vectorize fails or is slower than `CORPUS_LOOKUP_TIMEOUT_MS` (3 s, a config value), the keyword lookup is used alone (logged). Vectorize holds only IDs; the text stays in the bundled corpus, reviewed in git, so the index can't serve another version of a rule. The cost is one small embedding call per turn and some latency. One index serves every jurisdiction, filtered by metadata, so a new jurisdiction is still only content plus `npm run index-corpus`.
 - **Only cited lines, no filler.** The LLM can only say nothing or cite a section it was offered; the schema lists only those section IDs. A section answer with no ID counts as silence. The line is cut to two sentences. Anything else counts as a failure. An earlier version also let the LLM pick fixed "stay calm" lines when no section fit. It picked them so often that they buried the useful lines, so they were dropped. The safety reminder now lives in the start line and in every failure line.
