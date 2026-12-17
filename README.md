@@ -12,9 +12,13 @@ During a stop, Rearview listens and gives the driver short, calm lines: what the
 
 ## The problem
 
-Most people aren't lawyers: they don't know their rights in a traffic stop, and the stress (especially with lights in your rearview) makes it harder to think. A phone that talks to the officer can make things worse. Afterwards, people can't recall exactly what was said, and that is what a lawyer needs.
+- **People don't know their rights.** Most people aren't lawyers, and the stress (especially with lights in your rearview) makes it harder to think.
+- **Only one side records.** The officer wears a body camera; the driver doesn't. The officer controls when the camera is on, and the police decide whether to release the footage.
+- **Memory fades.** Afterwards, people can't recall exactly what was said, and that is what a lawyer needs.
 
-- **Talks only to the user**, never to the officer.
+What Rearview does:
+
+- **Talks only to the user**, never to the officer. A phone that talks to the officer can make things worse.
 - **Hands-free:** one tap on Start, one confirmed Stop. In between, the screen can look like a music player.
 - **Answers from a curated corpus only**, and cites the rule it used. When nothing fits, it stays silent. It never makes up law.
 - **Never loses what was recorded**, even if the connection drops.
