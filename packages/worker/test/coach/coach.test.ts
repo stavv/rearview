@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CoachFailure, classifyAiError } from "../../src/coach/errors";
-import { buildMessages, responseSchema } from "../../src/coach/prompt";
+import {
+  buildMessages,
+  responseSchema,
+  SYSTEM_PROMPT,
+} from "../../src/coach/prompt";
 import {
   firstSentences,
   interpretResponse,
@@ -92,6 +96,14 @@ describe("interpretResponse", () => {
 });
 
 describe("prompt and helpers", () => {
+  it("forbids coaching resistance or arguing, and keeps general reminders out of lines", () => {
+    expect(SYSTEM_PROMPT).toContain(
+      "Never suggest resisting or arguing with the officer",
+    );
+    expect(SYSTEM_PROMPT).toContain("challenged later through a lawyer");
+    expect(SYSTEM_PROMPT).toContain("Don't add general reminders");
+  });
+
   it("puts earlier turns, sections and the new turn in the user message", () => {
     const [system, user] = buildMessages({
       recentTurns: [

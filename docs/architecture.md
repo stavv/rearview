@@ -41,7 +41,7 @@ Not drawn, to keep the diagram readable: the background job reads the log from t
 | Session + session database | Durable Object (SQLite-backed) |
 | Background job | Workflow |
 | Speech-to-text | Workers AI: Whisper large-v3-turbo |
-| LLM | Workers AI: Llama 3.3 (8B in dev) |
+| LLM | Workers AI: Llama 3.3 70B |
 | Blob storage | R2 (private bucket) |
 | Corpus | Files in `content/{jurisdiction}`, bundled; Vectorize index of section IDs for lookup by meaning, keyword/tag lookup kept |
 | Identity | Firebase Auth (Google sign-in); ID token verified in the Worker with `jose` |
@@ -61,7 +61,7 @@ Not drawn, to keep the diagram readable: the background job reads the log from t
 - **Local buffer:** each window is saved on the device before it is sent and deleted only when the session acks it. After a reconnect, unacked windows are resent in `seq` order.
 - **Audio capture:** collects raw PCM and wraps each window in a WAV header (16 kHz mono), sent over the live connection. Each window is a complete file.
 - **Soft cut:** windows aim for 5 s and end at the quietest moment between 4 and 6 s. Windows don't overlap and have no gaps.
-- **Output:** the web app shows every line on screen (a toast, or the coaching screen's big line) and logs it to the console; it never speaks during a stop. On iPhone, on-device speech (`speechSynthesis`) mutes the microphone about 2 s after it starts, and the mic stays dead after that, so speaking would lose the rest of the stop. Settings shows "Coaching on screen" as a switch that can't be turned off; trying explains that a voice needs the native app. The first line after Start is always a calming one ("Stay calm and relaxed. Rearview is listening."). *Later:* a native app that speaks into the earbud while it records.
+- **Output:** the web app shows every line on screen (a toast, or the coaching screen's big line) and logs it to the console; it never speaks during a stop. On iPhone, on-device speech (`speechSynthesis`) mutes the microphone about 2 s after it starts, and the mic stays dead after that, so speaking would lose the rest of the stop. Settings shows "Coaching on screen" as a switch that can't be turned off; trying explains that a voice needs the native app. The first line after Start is always a calming one ("Stay calm, keep your hands visible. Rearview is listening."). *Later:* a native app that speaks into the earbud while it records.
 - **Voice signature:** the user reads one fixed phrase (`SIGNATURE_PHRASE` in `packages/shared`, about 15 s). The server checks the recording (`POST /api/signature/check`): too short (under 6 s) or too quiet is refused without calling Whisper; otherwise Whisper must hear at least 80% of the phrase's words in order. It stores nothing. Each user gets 5 checks that reach Whisper per UTC day (counted in their `UserAccount` DO), because each one spends the shared Workers AI quota. A check whose Whisper call fails is given back. After 5, or when the daily Workers AI allowance is used up, it answers 429, and the phone says "Try again later" instead of blaming the connection. The client keeps an accepted recording in IndexedDB on this phone, per user ID (each phone's mic hears a voice differently). Home locks Start ("Record your voice signature to start.") until this phone has one. Recording again keeps the old one until the new one is accepted. When a stop's socket first opens, the client gives the stop a copy (`PUT /api/encounters/{id}/signature`); a failure is retried with backoff (up to 5 tries within about a minute, again on each new connection); it is not sent after Stop.
 - **Where to put the phone:** the web app never speaks during a stop, so the Start screen tells the user to keep the phone in sight. The text follows Covert mode: "Put the phone where you can glance at it. Coaching shows as short notes." (on) or "Put the phone in a mount you can see. Coaching shows in big text." (off). It never blocks Start.
 - **Heartbeat and failure alerts** are generated on the client, so they still work when the backend stalls.
@@ -120,7 +120,7 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 - Called once per speaking turn: labels speakers from context and returns a 1–2 sentence coaching line with a corpus citation, or nothing. The JSON schema offers only the section IDs the lookup found; with none found, it offers only "nothing". There are no filler lines: fixed "stay calm" lines buried the useful ones in testing.
 - Writes the summary in the background job.
 
-*v1:* `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. The 8B model planned for dev (`@cf/meta/llama-3.1-8b-instruct`) was retired on 2026-05-30. Per-turn output uses JSON mode (`response_format` with a JSON Schema); no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and no coaching line is spoken.
+*v1:* `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. The 8B model planned for dev (`@cf/meta/llama-3.1-8b-instruct`) was retired on 2026-05-30. Per-turn output uses JSON mode (`response_format` with a JSON Schema); no streaming with JSON mode. If the call fails with `JSON Mode couldn't be met` or times out, labels stay `unattributed` and that turn gets no coaching line. The server sends `degraded`, and the phone gives the one static safe line ("Coaching is unavailable. Rearview is still recording. Stay calm and keep your hands visible."), once per kind of failure.
 
 ### Blob storage: the audio archive
 - Non-overlapping windows at `encounters/{id}/{seq}.wav`; concatenated, they are the full stop.
@@ -160,11 +160,18 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 
 *v1:* dependencies `firebase` (client, auth module only) and `jose` (Worker).
 
-## Cost per minute of stop (v1, Free plan: 10,000 Neurons/day)
+## Free plan limits and cost
 
-- STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min.
-- Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop is about half the Free plan's day.
-- LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
+v1 stays on the Workers Free plan unless its limits get in the way (Paid is $5/month).
+
+- **Workers AI: 10,000 Neurons/day.** This is the limit that bites. On Free it is a hard cap with no overage.
+  - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min, so about 200 min of transcription a day before any LLM calls.
+  - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop is about half the Free plan's day.
+  - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.
+- **Workers:** 100k requests/day, 10 ms CPU per request. Static assets are free.
+- **Durable Objects:** the Free plan supports only SQLite-backed DOs (`new_sqlite_classes`). Free with limits; hitting a limit causes errors, not charges.
+- **Workflows:** free; instance state is kept for about 3 days.
+- **R2:** free tier for storage and operations; check the limits before demo load.
 
 ## Later, not v1
 

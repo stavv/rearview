@@ -19,7 +19,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
      > Put the phone in a mount you can see. Coaching shows in big text. (Covert mode off)
 
      It never blocks Start. A native app would speak into one earbud instead.
-2. Rearview starts recording, and the first thing the user gets is a calming instruction: *"Stay calm and relaxed. Rearview is listening."* (In the earbud in a native app. The web app shows it on screen, because on iPhone speech mutes the mic.) From here on the phone stays where the user can glance at it; face down, the web app gives no coaching. If the officer glances at the screen, it looks like a music player (with Covert mode on; with it off, the screen shows the latest line in big text).
+2. Rearview starts recording, and the first thing the user gets is a calming instruction: *"Stay calm, keep your hands visible. Rearview is listening."* (In the earbud in a native app. The web app shows it on screen, because on iPhone speech mutes the mic.) From here on the phone stays where the user can glance at it; face down, the web app gives no coaching. If the officer glances at the screen, it looks like a music player (with Covert mode on; with it off, the screen shows the latest line in big text).
 
 ## During the stop
 
@@ -30,7 +30,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
   - **Heartbeat:** after ~30 s without coaching, a soft tone or a quiet "still listening".
   - **Failure alert:** if the connection drops, the mic stops, or the AI quota runs out, the user hears it once, with a safe line, e.g. "I've lost connection. Stay calm, keep your hands visible."
   - So silence means it's working, and a problem is always announced.
-- **Safety first, always:** stay calm, keep hands visible, don't physically resist even if a search seems unlawful; challenge it later through a lawyer.
+- **Safety, briefly:** a coaching line never tells the user to resist or argue; an unlawful search is challenged later through a lawyer. The "stay calm, keep your hands visible" reminder comes only with the start line and failure alerts, so coaching lines stay short.
 
 ## After the stop
 
