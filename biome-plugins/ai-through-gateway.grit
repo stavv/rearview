@@ -1,0 +1,3 @@
+`$env.AI.run` where {
+  register_diagnostic(span=$env, message="Call Workers AI through gatewayRun (packages/worker/src/ai/gateway-run.ts), not AI.run directly, so every call goes through the AI Gateway.")
+}

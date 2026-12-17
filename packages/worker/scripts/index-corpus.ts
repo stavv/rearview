@@ -3,7 +3,6 @@ import { readdir, readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { getPlatformProxy } from "wrangler";
 import { type AiWithGateway, gatewayRun } from "../src/ai/gateway-run";
-import type { RunModel } from "../src/ai/run-model";
 import { embed } from "../src/corpus/embed";
 import { parseCorpus } from "../src/corpus/parse";
 import type { CorpusSection } from "../src/corpus/types";
