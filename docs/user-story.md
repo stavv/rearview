@@ -5,7 +5,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
 ## Setup (once)
 
 - The user signs in with Google and adds Rearview to the Home Screen.
-- Right after sign-in, they record their **voice signature**: they read one fixed phrase out loud, shown on screen (about 15 s). Rearview checks it heard the whole phrase, then keeps it on this phone. It helps the summary tell their voice from the officer's. Until this phone has one, Start is locked, with a link to record it (on a new phone too).
+- Right after sign-in, they record their **voice signature**: they read 5 short fixed lines out loud, teleprompter style (about 12–14 s). The line being read is large; it moves on when they pause, and a tap picks a line if it is wrong. Rearview checks it heard the whole phrase, then keeps it on this phone. It helps the summary tell their voice from the officer's. Until this phone has one, Start is locked, with a link to record it (on a new phone too).
 - The Home screen has one large **Start** button, a menu (Stops, Settings, Account) and a status line: "Mic ready · New York City · Traffic stops".
 - In **Settings** they turn **Covert mode** on or off (on: the stop looks like a music player and lines show as short notes; off: the latest line shows in big text), see that **Coaching on screen** is on (it can't be turned off in the web app), listen to or re-record their voice signature, and see the Home Screen status and the jurisdiction.
 - In **Account** they see their Google account, sign out, or delete the account and all stops (after a confirmation, and Google asks them to sign in once more).

@@ -9,6 +9,7 @@ import { encodeWav } from "../../src/audio/wav";
 import { signatureKey } from "../../src/config";
 import { handleRequest } from "../../src/http/router";
 import {
+  acceptSignatureUnchecked,
   checkSignature,
   type DailyChecks,
 } from "../../src/http/routes/signature";
@@ -175,6 +176,50 @@ describe("POST /api/signature/check", () => {
       "alice",
     );
     expect(get.status).toBe(405);
+  });
+});
+
+describe("POST /api/signature/check with SIGNATURE_CHECK off", () => {
+  it("accepts speech without speech-to-text or the daily limit", async () => {
+    const response = await acceptSignatureUnchecked(checkRequest(speech));
+    expect(response.status).toBe(200);
+    const body: SignatureCheckResponse = await response.json();
+    expect(body.result).toBe("accepted");
+  });
+
+  it("still answers quiet for silence, and refuses a bad body", async () => {
+    const silent = await acceptSignatureUnchecked(
+      checkRequest(encodeWav(tone(12_000, 0))),
+    );
+    const body: SignatureCheckResponse = await silent.json();
+    expect(body.result).toBe("quiet");
+    const bad = await acceptSignatureUnchecked(
+      checkRequest(new Uint8Array([1, 2, 3])),
+    );
+    expect(bad.status).toBe(400);
+  });
+
+  it("goes through the router when the switch is off", async () => {
+    const response = await handleRequest(
+      checkRequest(speech),
+      { ...env, SIGNATURE_CHECK: "off" },
+      testAuth,
+    );
+    expect(response.status).toBe(401);
+    const headers = new Headers({
+      authorization: `Bearer ${await signToken("bob")}`,
+    });
+    const accepted = await handleRequest(
+      new Request(`${ORIGIN}/api/signature/check`, {
+        method: "POST",
+        body: speech,
+        headers,
+      }),
+      { ...env, SIGNATURE_CHECK: "off" },
+      testAuth,
+    );
+    const body: SignatureCheckResponse = await accepted.json();
+    expect(body.result).toBe("accepted");
   });
 });
 

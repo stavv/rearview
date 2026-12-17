@@ -4,9 +4,20 @@
  * user's voice. The client shows the phrase and the server checks a recording against it.
  */
 
-/** The same for everyone. About 15 s read aloud; harmless if an officer overhears it. */
-export const SIGNATURE_PHRASE =
-  "I am recording my voice for Rearview. When I drive, I keep both hands on the wheel and stay calm. I speak slowly and clearly, and I listen before I answer. Every trip ends safely at home.";
+/**
+ * The same for everyone, shown as short lines read one at a time. About 12–14 s read aloud;
+ * harmless if an officer overhears it.
+ */
+export const SIGNATURE_LINES: readonly string[] = [
+  "This is my voice for Rearview.",
+  "I am on my way home.",
+  "My hands stay on the wheel.",
+  "I speak slowly and clearly.",
+  "Every trip ends safely.",
+];
+
+/** The whole phrase, as the server checks it. */
+export const SIGNATURE_PHRASE = SIGNATURE_LINES.join(" ");
 
 /** Shorter recordings can't hold the whole phrase. */
 export const SIGNATURE_MIN_MS = 6000;
