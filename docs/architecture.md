@@ -163,7 +163,8 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 ## AI Gateway
 
 Every Workers AI call (Whisper, Llama, nova-3, embeddings, and the indexing script) goes through the AI Gateway `AI_GATEWAY_ID` (`rearview-gw`), with one helper (`gatewayRun`).
-- **Billing and cap:** the gateway uses Unified billing (prepaid credits), and its spending policy caps the cost. A capped or rate-limited call counts as "AI limit reached": the stop gets the static safe line, and the voice signature check answers 429 ("Try again later"). The docs don't say how the binding words that error or whether policies apply to binding calls, so this still needs a real test with a tiny cap.
+- **Billing and cap:** the account stays on the Workers Free plan. The gateway is set to Unified billing (prepaid credits), and its spending policy caps the cost. Cloudflare's docs don't say whether calls through the binding still use the free 10,000 Neurons/day first or go straight to the credits; check the dashboard after the first deploy and update this line and the section below. A call refused by the spending cap counts as "AI limit reached": the stop gets the static safe line, and the voice signature check answers 429 ("Try again later"). The docs also don't say how the binding words that error, or whether policies apply to binding calls, so this needs a real test with a tiny cap.
+- **Missing gateway ID:** an empty `AI_GATEWAY_ID` fails each AI call with a clear logged error, not at startup, so audio is still stored.
 - **No logs:** each call sets `collectLog: false`, so the gateway never stores what was said during a stop.
 - **No cache:** caching stays off (the gateway default). It covers only text and image responses, and coaching turns never repeat.
 
@@ -171,7 +172,7 @@ Every Workers AI call (Whisper, Llama, nova-3, embeddings, and the indexing scri
 
 v1 stays on the Workers Free plan unless its limits get in the way (Paid is $5/month).
 
-- **Workers AI: 10,000 Neurons/day.** This is the limit that bites. On Free it is a hard cap with no overage.
+- **Workers AI: 10,000 Neurons/day** (calls go through the AI Gateway; see above for how its billing relates to this). This is the limit that bites. On Free it is a hard cap with no overage.
   - STT (Whisper turbo): $0.000513/audio min ≈ 47 Neurons/min, so about 200 min of transcription a day before any LLM calls.
   - Voice separation (nova-3 batch, summary only): $0.0052/audio min ≈ 470 Neurons/min, once per summary revision. A 10-minute stop is about half the Free plan's day.
   - LLM: once per turn; prompts kept small (corpus sections only when needed). Per-token cost not yet verified.

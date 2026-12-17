@@ -140,16 +140,21 @@ describe("prompt and helpers", () => {
     expect(firstSentences("No end")).toBe("No end");
   });
 
-  it("counts the AI Gateway's spending cap and rate limit as quota", () => {
-    for (const message of [
-      'AiError: {"success":false,"error":{"message":"Spending limit exceeded"}}',
-      "429 Too Many Requests",
-    ]) {
-      expect(classifyAiError(new Error(message)).reason).toBe("quota");
-    }
+  it("counts the AI Gateway's spending cap as quota, and nothing that merely says 429", () => {
     expect(
-      classifyAiError(new Error("403: Access denied by policy")).reason,
-    ).toBe("llm_failed");
+      classifyAiError(
+        new Error(
+          'AiError: {"success":false,"error":{"message":"Spending limit exceeded"}}',
+        ),
+      ).reason,
+    ).toBe("quota");
+    for (const message of [
+      "403: Access denied by policy",
+      "upstream returned 429 bytes",
+      "Too Many Requests",
+    ]) {
+      expect(classifyAiError(new Error(message)).reason).toBe("llm_failed");
+    }
   });
 
   it("classifies Workers AI errors", () => {

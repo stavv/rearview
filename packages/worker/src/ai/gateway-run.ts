@@ -12,8 +12,18 @@ export interface AiWithGateway {
 /**
  * Every Workers AI call goes through the AI Gateway `gatewayId`: its spending policy caps the
  * cost. Logs are off, so the gateway never stores what was said during a stop.
+ * A missing gateway ID fails each call with a clear message, not at construction: a Durable
+ * Object that can't call AI must still store the audio.
  */
 export function gatewayRun(ai: AiWithGateway, gatewayId: string): RunModel {
-  return (model, inputs) =>
-    ai.run(model, inputs, { gateway: { id: gatewayId, collectLog: false } });
+  return async (model, inputs) => {
+    if (gatewayId.trim() === "") {
+      throw new Error(
+        "AI_GATEWAY_ID is empty: set it to the AI Gateway's name",
+      );
+    }
+    return ai.run(model, inputs, {
+      gateway: { id: gatewayId, collectLog: false },
+    });
+  };
 }

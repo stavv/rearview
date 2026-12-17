@@ -22,4 +22,15 @@ describe("gatewayRun", () => {
       ],
     ]);
   });
+
+  it("fails each call clearly when the gateway ID is empty", async () => {
+    const ai: AiWithGateway = {
+      async run() {
+        throw new Error("must not be called");
+      },
+    };
+    await expect(gatewayRun(ai, "")("@cf/some/model", {})).rejects.toThrow(
+      "AI_GATEWAY_ID is empty",
+    );
+  });
 });

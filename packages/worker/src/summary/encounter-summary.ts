@@ -113,10 +113,9 @@ export class EncounterSummary extends WorkflowEntrypoint<
     await step.do("persist", () => session.saveSummary(summary));
   }
 
-  private readonly runModel: RunModel = gatewayRun(
-    this.env.AI,
-    this.env.AI_GATEWAY_ID,
-  );
+  // Reads env per call, not when the Workflow is constructed.
+  private readonly runModel: RunModel = (model, inputs) =>
+    gatewayRun(this.env.AI, this.env.AI_GATEWAY_ID)(model, inputs);
 
   /**
    * Voice spans of the stop, or null when there is nothing to separate or separation failed.
