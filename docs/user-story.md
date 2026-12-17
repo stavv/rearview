@@ -30,7 +30,7 @@ How a stop looks from the user's side. Technical detail lives in [architecture.m
   - **Heartbeat:** after ~30 s without coaching, a soft tone or a quiet "still listening".
   - **Failure alert:** if the connection drops, the mic stops, or the AI quota runs out, the user hears it once, with a safe line, e.g. "I've lost connection. Stay calm, keep your hands visible."
   - So silence means it's working, and a problem is always announced.
-- **Safety first, always:** stay calm, keep hands visible, don't physically resist even if a search seems unlawful; challenge it later through a lawyer.
+- **Safety, briefly:** a coaching line never tells the user to resist or argue; an unlawful search is challenged later through a lawyer. The "stay calm, keep your hands visible" reminder comes only with the start line and failure alerts, so coaching lines stay short.
 
 ## After the stop
 

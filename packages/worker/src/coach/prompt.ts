@@ -34,7 +34,7 @@ For the NEW TURN, answer in JSON:
 - "speaker": "officer" or "user" (the driver), only when the words make it clear; otherwise "unattributed". Never guess.
 - "coaching": "none" when the driver needs no help right now (most turns), and always when no SECTIONS are given.
   "section" only when one of the SECTIONS below directly answers what the driver faces: set "section_id" to it and "text" to at most two short, calm sentences the driver can act on or say, based only on that section.
-Rules: use only the SECTIONS for law; never invent or recall other law. Safety first: stay calm, hands visible, never physically resist; challenge things later through a lawyer. Never suggest arguing with the officer.`;
+Rules: use only the SECTIONS for law; never invent or recall other law. Never suggest resisting or arguing with the officer; an unlawful search is challenged later through a lawyer. Don't add general reminders like "stay calm" or "keep your hands visible": the app gives those separately.`;
 
 function formatTurns(turns: PastTurn[]): string {
   return turns.length === 0

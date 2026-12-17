@@ -12,8 +12,8 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 
 - **Speak only to the user, never to the officer.** No output aimed at the officer, no arguing, no "lawyer voice". A phone talking back can make a stop worse.
 - **Legal information, not legal advice.** A short disclaimer in the UI and README. Never claim to be a lawyer.
-- **Answer from the curated corpus only** (`content/{jurisdiction}`) and cite the section used. If the corpus doesn't cover it, stay silent: no filler lines. The start line and every failure line carry the safety reminder. Never invent law.
-- **Safety first:** stay calm, keep hands visible, don't physically resist even if a search seems unlawful; challenge it later through a lawyer.
+- **Answer from the curated corpus only** (`content/{jurisdiction}`) and cite the section used. If the corpus doesn't cover it, stay silent: no filler lines. Never invent law.
+- **Safety, briefly:** never coach resisting or arguing; an unlawful search is challenged later through a lawyer. The "stay calm, hands visible" reminder is only in the start and failure lines, not in every coaching line.
 - **Short output:** at most 1–2 sentences per turn during a live stop.
 - **v1 scope: New York City, traffic stops only.** Rights come from three levels (federal, NY State, NYC), and each corpus section is tagged with its level and source. Adding a jurisdiction means adding content, with no code changes.
 - **Hands-free:** a tap on Start, a confirmed Stop, and nothing in between. No text input. The web app shows coaching on screen (on iPhone, speech mutes the mic) and the user only glances at it; a native app would speak into one earbud.
