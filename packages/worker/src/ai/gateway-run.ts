@@ -1,12 +1,15 @@
 import type { RunModel } from "./run-model";
 
-/** The one Workers AI call used here, with the gateway option (also met by the Node proxy). */
+/**
+ * The one Workers AI call used here, with the gateway option (also met by the Node proxy).
+ * A function property, not a method, so the real binding's `run` is checked strictly against it.
+ */
 export interface AiWithGateway {
-  run(
+  run: (
     model: string,
     inputs: Record<string, unknown>,
     options: { gateway: { id: string; collectLog: boolean } },
-  ): Promise<unknown>;
+  ) => Promise<unknown>;
 }
 
 /**

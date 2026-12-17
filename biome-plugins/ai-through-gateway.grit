@@ -1,3 +1,5 @@
+// Flags `<x>.AI.run`, called or passed along, so Workers AI calls go through gatewayRun.
+// It doesn't follow aliases (`const ai = env.AI; ai.run(...)`) or `env.AI["run"]`; don't write those.
 `$env.AI.run` where {
   register_diagnostic(span=$env, message="Call Workers AI through gatewayRun (packages/worker/src/ai/gateway-run.ts), not AI.run directly, so every call goes through the AI Gateway.")
 }
