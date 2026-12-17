@@ -203,7 +203,7 @@ describe("POST /api/signature/check with SIGNATURE_CHECK off", () => {
     expect(bad.status).toBe(400);
   });
 
-  it("goes through the router when the switch is off, in local dev", async () => {
+  it("goes through the router when the switch is off", async () => {
     const response = await handleRequest(
       checkRequest(speech),
       { ...env, SIGNATURE_CHECK: "off" },
@@ -214,7 +214,7 @@ describe("POST /api/signature/check with SIGNATURE_CHECK off", () => {
       authorization: `Bearer ${await signToken("bob")}`,
     });
     const accepted = await handleRequest(
-      new Request("http://localhost:5173/api/signature/check", {
+      new Request(`${ORIGIN}/api/signature/check`, {
         method: "POST",
         body: speech,
         headers,

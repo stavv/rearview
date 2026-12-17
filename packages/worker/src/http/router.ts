@@ -53,8 +53,7 @@ export async function handleRequest(
     if (request.method !== "POST") return error("Method not allowed", 405);
     const user = await authenticate(request, auth);
     if ("response" in user) return user.response;
-    if (!signatureCheckOn(env, new URL(request.url)))
-      return acceptSignatureUnchecked(request);
+    if (!signatureCheckOn(env)) return acceptSignatureUnchecked(request);
     return checkSignature(
       request,
       workersAiSpeechToText(

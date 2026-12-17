@@ -7,35 +7,17 @@ function positiveInteger(name: string, raw: string): number {
   return value;
 }
 
-/** Hosts of `wrangler dev` (directly, or through the Vite proxy, which keeps the Host header). */
-export function isLocalHost(hostname: string): boolean {
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "[::1]" ||
-    hostname.endsWith(".localhost")
-  );
-}
-
 /**
  * SIGNATURE_CHECK: "on" checks voice signatures with speech-to-text and counts the daily limit;
- * "off" accepts any recording that isn't too short or quiet, for trying the signature screen
- * locally without spending checks. Off counts only on a local host: elsewhere it is logged and
- * the check runs, so a stray edit can't let unchecked voices into production summaries.
- * A bad value is a deploy mistake, so it fails loudly.
+ * "off" accepts any recording that isn't too short or quiet. Off is for trying the signature
+ * screen without spending checks. A bad value is a deploy mistake, so it fails loudly.
  */
-export function signatureCheckOn(env: Env, url: URL): boolean {
+export function signatureCheckOn(env: Env): boolean {
   if (env.SIGNATURE_CHECK === "on") return true;
-  if (env.SIGNATURE_CHECK !== "off") {
-    throw new Error(
-      `SIGNATURE_CHECK must be "on" or "off", got "${env.SIGNATURE_CHECK}"`,
-    );
-  }
-  if (isLocalHost(url.hostname)) return false;
-  console.error(
-    `SIGNATURE_CHECK is "off" on ${url.hostname}; off works only in local dev, so the check runs`,
+  if (env.SIGNATURE_CHECK === "off") return false;
+  throw new Error(
+    `SIGNATURE_CHECK must be "on" or "off", got "${env.SIGNATURE_CHECK}"`,
   );
-  return true;
 }
 
 export function interruptTimeoutMs(env: Env): number {
