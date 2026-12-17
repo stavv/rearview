@@ -53,6 +53,30 @@ describe("us-ny-nyc corpus content", () => {
     expect(idsFor("Am I free to go?")[0]).toBe("free-to-go");
   });
 
+  it("has no calm or hands-visible reminders in sections", () => {
+    const reminder = /\bcalm|slowly|hands visible|hands where/i;
+    const withReminder = corpus.sections
+      .filter((section) => reminder.test(section.text))
+      .map((section) => section.id);
+    expect(withReminder).toEqual([]);
+  });
+
+  it("gives one citizenship line, not two", () => {
+    const ids = idsFor("Are you a US citizen?");
+    expect(ids[0]).toBe("false-citizenship-claim");
+    expect(ids).not.toContain("immigration-status-nyc");
+  });
+
+  it.each([
+    "My Visa card is in the glovebox.",
+    "Watch out for ice on the road.",
+    "I forgot my password again.",
+  ])("does not match immigration or phone sections: %s", (turnText) => {
+    const ids = idsFor(turnText);
+    expect(ids).not.toContain("immigration-status-nyc");
+    expect(ids).not.toContain("phone-search");
+  });
+
   it("finds nothing for small talk", () => {
     expect(idsFor("Have a good night.")).toEqual([]);
   });
