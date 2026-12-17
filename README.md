@@ -154,6 +154,8 @@ One-time setup:
 cd packages/worker && npx wrangler r2 bucket create rearview-audio
 ```
 
+Every Workers AI call goes through an AI Gateway. In the dashboard (**AI → AI Gateway**), create one named as `AI_GATEWAY_ID` in `wrangler.jsonc` (`rearview-gw`) and give it a spending policy to cap the cost. Calls from the Worker need no extra auth.
+
 The corpus index. Create the metadata index before any vectors go in, or filtering by jurisdiction won't work:
 
 ```bash

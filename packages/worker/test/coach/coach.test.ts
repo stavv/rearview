@@ -140,6 +140,18 @@ describe("prompt and helpers", () => {
     expect(firstSentences("No end")).toBe("No end");
   });
 
+  it("counts the AI Gateway's spending cap and rate limit as quota", () => {
+    for (const message of [
+      'AiError: {"success":false,"error":{"message":"Spending limit exceeded"}}',
+      "429 Too Many Requests",
+    ]) {
+      expect(classifyAiError(new Error(message)).reason).toBe("quota");
+    }
+    expect(
+      classifyAiError(new Error("403: Access denied by policy")).reason,
+    ).toBe("llm_failed");
+  });
+
   it("classifies Workers AI errors", () => {
     expect(
       classifyAiError(

@@ -8,6 +8,7 @@ import {
   type StopListItem,
   TICKET_PARAM,
 } from "@rearview/shared";
+import { gatewayRun } from "../ai/gateway-run";
 import type { RunModel } from "../ai/run-model";
 import type { Coach, PastTurn } from "../coach/types";
 import { workersAiCoach } from "../coach/workers-ai-coach";
@@ -109,7 +110,7 @@ export class EncounterSession extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const run: RunModel = (model, inputs) => env.AI.run(model, inputs);
+    const run: RunModel = gatewayRun(env.AI, env.AI_GATEWAY_ID);
     this.speechToText = workersAiSpeechToText(run, env.STT_MODEL);
     this.coach = workersAiCoach(run, env.LLM_MODEL);
     this.corpus = loadCorpus();

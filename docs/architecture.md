@@ -160,6 +160,13 @@ Plus encounter metadata: start/end, status (`open` / `closed` / `interrupted`), 
 
 *v1:* dependencies `firebase` (client, auth module only) and `jose` (Worker).
 
+## AI Gateway
+
+Every Workers AI call (Whisper, Llama, nova-3, embeddings, and the indexing script) goes through the AI Gateway `AI_GATEWAY_ID` (`rearview-gw`), with one helper (`gatewayRun`).
+- **Billing and cap:** the gateway uses Unified billing (prepaid credits), and its spending policy caps the cost. A capped or rate-limited call counts as "AI limit reached": the stop gets the static safe line, and the voice signature check answers 429 ("Try again later"). The docs don't say how the binding words that error or whether policies apply to binding calls, so this still needs a real test with a tiny cap.
+- **No logs:** each call sets `collectLog: false`, so the gateway never stores what was said during a stop.
+- **No cache:** caching stays off (the gateway default). It covers only text and image responses, and coaching turns never repeat.
+
 ## Free plan limits and cost
 
 v1 stays on the Workers Free plan unless its limits get in the way (Paid is $5/month).
