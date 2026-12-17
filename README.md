@@ -53,7 +53,7 @@ flowchart LR
 
 | Assignment requirement | Where |
 |---|---|
-| LLM | Workers AI: Llama 3.3 70B for per-turn coaching and the summary. Whisper large-v3-turbo for speech-to-text. Deepgram nova-3 (`diarize`) separates the voices for the summary. |
+| LLM | Workers AI: `Llama 3.3 70B` for per-turn coaching and the summary. `Whisper large-v3-turbo` for speech-to-text. Deepgram `nova-3` (`diarize`) separates the voices for the summary. |
 | Workflow / coordination | Durable Objects (one per stop, one per user) and a Workflow for the summary |
 | User input (voice) | The PWA records the stop and streams the audio over a WebSocket |
 | Memory / state | SQLite in each Durable Object (the incident log, speaker labels, summary revisions). R2 keeps the audio. The phone keeps the voice signature (IndexedDB). |
@@ -61,8 +61,8 @@ flowchart LR
 ## How it works
 
 - **Audio in windows.** The phone cuts the audio into ~5 s WAV windows at quiet points and keeps each one until the server confirms it is stored in R2.
-- **Coaching per turn.** Whisper transcribes each window. A ~1 s pause ends a speaking turn. The turn is embedded, Vectorize finds the closest corpus sections (plus keyword matches), and Llama answers with one cited line or nothing.
-- **Who said what.** At setup the user reads 5 short lines (their voice signature). After the stop, nova-3 separates the voices of the whole stop with the signature in front, so the user's voice is known; the LLM names the other voices from what they said.
+- **Coaching per turn.** `Whisper` transcribes each window. A ~1 s pause ends a speaking turn. The turn is embedded, Vectorize finds the closest corpus sections (plus keyword matches), and `Llama` answers with one cited line or nothing.
+- **Who said what.** At setup the user reads 5 short lines (their voice signature). After the stop, `nova-3` separates the voices of the whole stop with the signature in front, so the user's voice is known; the LLM names the other voices from what they said.
 - **Summary.** A Workflow with named, idempotent steps builds the conversation from the stored words and writes the overview. Each overview item points at a real line.
 - **AI Gateway.** Every Workers AI call goes through one gateway, with a spending cap and logs off. A lint rule blocks direct calls.
 
@@ -78,7 +78,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/flow.md](docs/flow.
 ## Tradeoffs
 
 - **Batch speech-to-text on 5 s windows, not streaming:** streaming costs about 18 times more. The price is latency: a line comes after the turn ends.
-- **Voices are separated once, after the stop:** nova-3 needs long audio to tell voices apart and costs about 10 times Whisper, so live coaching labels speakers from text.
+- **Voices are separated once, after the stop:** `nova-3` needs long audio to tell voices apart and costs about 10 times `Whisper`, so live coaching labels speakers from text.
 - **A Durable Object per stop:** one writer holds the WebSocket and the database, so ordering, deduplication and the timeout need no locks.
 - **Vectorize plus keywords:** officers don't say the tags ("mind if I take a look inside?"), so turns are matched by meaning. Vectorize holds only IDs; the text stays in git. Keyword matches cover a slow or failed lookup.
 - **Only cited lines, no filler:** generic "stay calm" lines buried the useful ones in testing, so they were dropped.
