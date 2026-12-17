@@ -48,14 +48,15 @@ const FAILURES: Record<Failure, { title: string; text: string }> = {
     title: "Too short or too quiet",
     text: "Hold the phone close and read the whole phrase.",
   },
-  // Offline, or the server is busy or at its limit: nothing is wrong with the recording.
+  // Offline, or the server is busy or at its limit: nothing is wrong with the recording. It is
+  // kept only while this screen is open (Try again re-sends it); Later drops it.
   offline: {
     title: "Couldn’t check your recording",
-    text: "Try again later. Your recording is kept.",
+    text: "Try again in a moment, or later.",
   },
   limit: {
     title: "Couldn’t check your recording",
-    text: "Try again later. Your recording is kept.",
+    text: "Try again in a moment, or later.",
   },
 };
 

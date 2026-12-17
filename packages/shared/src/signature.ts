@@ -5,7 +5,7 @@
  */
 
 /**
- * The same for everyone, shown as short lines read one at a time. About 12–14 s read aloud;
+ * The same for everyone, shown as short lines read one at a time, with a Next tap after each. About 15–25 s;
  * harmless if an officer overhears it.
  */
 export const SIGNATURE_LINES: readonly string[] = [

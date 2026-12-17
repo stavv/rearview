@@ -1,4 +1,4 @@
-import { SIGNATURE_PHRASE } from "@rearview/shared";
+import { SIGNATURE_LINES, SIGNATURE_PHRASE } from "@rearview/shared";
 import { describe, expect, it } from "vitest";
 import {
   coverage,
@@ -35,6 +35,13 @@ describe("voice signature check", () => {
         "This is my voice for rear view. I'm on my way home. My hands stay on the wheel. I speak slowly and clearly. Every trip ends safely.",
       ),
     ).toBe("accepted");
+  });
+
+  it("accepts a line read twice after Back", () => {
+    const [first, second, ...rest] = SIGNATURE_LINES;
+    expect(judgePhrase([first, second, second, ...rest].join(" "))).toBe(
+      "accepted",
+    );
   });
 
   it("refuses half the phrase or other speech", () => {
