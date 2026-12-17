@@ -28,6 +28,7 @@ It is the optional take-home assignment for Cloudflare's **Senior Systems Engine
 - [docs/user-story.md](docs/user-story.md): the stop from the user's side (screens, what they hear).
 - [docs/architecture.md](docs/architecture.md): components, data model, accounts, models, AI Gateway and cost, "later" items.
 - [docs/flow.md](docs/flow.md): sequence diagrams of the calls between components.
+- [docs/dev-guide.md](docs/dev-guide.md): run, test and deploy steps, repository layout.
 
 Design decisions go in these docs, not here.
 
@@ -51,7 +52,7 @@ Design decisions go in these docs, not here.
 
 The role is backend and reliability focused. Reviewers look for:
 
-- A README with the problem, an architecture diagram, run and deploy steps, tradeoffs, limitations, the disclaimer, the measured voice round-trip latency, and the demo URL.
+- A short README with the problem, an architecture diagram, tradeoffs, limitations, the disclaimer, the measured voice round-trip latency, and the demo URL. Run and deploy steps live in [docs/dev-guide.md](docs/dev-guide.md), linked from the README.
 - Tests (Vitest + `@cloudflare/vitest-pool-workers`) for DO state changes, retrieval and Workflow steps.
 - CI on push: lint, typecheck, tests, client build (`.github/workflows/ci.yml`). Run `npx biome ci .` and the tests before calling work done.
 

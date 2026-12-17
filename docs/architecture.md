@@ -181,6 +181,22 @@ The Workers plan stays Free (Paid is $5/month). AI use past the free daily Neuro
 - **Workflows:** free; instance state is kept for about 3 days.
 - **R2:** free tier for storage and operations; check the limits before demo load.
 
+## Known limits
+
+- **Corpus:** 30 short hand-written sections (federal, New York State, NYC), each checked against its source on one date ([SOURCES.md](../content/us-ny-nyc/SOURCES.md)). Laws change; it is not kept up to date on its own.
+- **Recording legality** is out of scope: recording is always on.
+- **Voice round-trip latency** has not been measured yet.
+- **Voice separation was tested with synthetic voices only.** With a signature in front, every driver turn matched the signature, and a different voice never matched it. Real voices in a car (road noise, the officer outside the window) will be harder, and a speaker change can still land a few words early or late.
+- **A signature recorded at home may not match the same voice in the car.** Then the user's lines come from another voice number, and the LLM names that voice from what it said.
+- **nova-3's largest accepted file isn't documented.** A long stop that is refused is sent in 5-minute parts; the logs will show the real limit.
+- **The voice signature is personal data.** It stays on the phone, is copied to each stop only for its summary, and is deleted with the stop or the account.
+- **English only.** Whisper runs with `language: "en"`.
+- **Some state lives only in memory.** The current turn and the transcription overlap are kept in Durable Object memory. If the object restarts mid-stop, coaching context is lost, and a window whose transcription never ran shows as "audio not transcribed" (its audio is still stored).
+- **No coaching voice in the web app.** WebKit mutes the mic shortly after the page starts speaking, so the web app shows lines on screen instead. A native app can speak and record at once; the backend would not change.
+- **Mobile browsers may suspend the mic** when the phone locks, the tab goes to the background, or another app takes the audio. The web app does not yet notice a muted mic or reopen it.
+- **Tested on one iPhone only** (iPhone 13 mini, Chrome), not in a real stop.
+- **Sharing a stop** is shown in the stop menu but not built yet.
+
 ## Later, not v1
 
 - **Live speaker separation:** the voice signature is used only by the summary. Live coaching still labels speakers from text. Per-window diarization doesn't work: in a test, 12 s of two voices came back as one voice.
