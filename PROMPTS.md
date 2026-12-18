@@ -462,3 +462,30 @@ Setup and build:
 > The PROMPTS.md is not up to date at all. I was relying on the `/export` skill, but it doesn't work.
 
 (This history was then rebuilt from the saved Claude Code session transcripts.)
+
+## 2026-12-17 / 18: Demo video and the prompt history
+
+**Goal:** bring this file up to date, and add a short demo video without making the README longer.
+
+**Outcome:** this file was rebuilt from the saved session transcripts and is now in the repo. A 3-minute demo was cut with `ffmpeg` from a phone screen recording: the email on the sign-in screen is blurred, and only the parts where the coaching line came right before the driver said it were kept (picked from the stop's own Log). It ends with stills of the summary. It is linked under the demo URL in the README.
+
+### Key prompts
+
+> One more thought, maybe we should add a small description as to how it tested it, with a prompt and a couple of screenshots?
+
+> I can do a few screen recordings.
+> But I don't want these to blow up the readme file. WDYT?
+> Maybe just a separate link with a screen recording under the Demo link?
+
+> Can you help me edit the demo after it's recorded?
+
+> Blur the email. And cut it to a couple of minutes where the audio and the coaching aligns well. If you need help identifying those sections - just ask and I'll help you.
+> Then a few shots of the summary screen (log scrolling and overview screen).
+
+> When I say good coaching, I also mean the audio aligns well
+
+> Make sure the audio in the video aligns too.
+
+> It's fairly ok. No need to go crazy. Just a couple of still frames from the log and overview screen.
+
+> Remove PROMPTS.md from gitignore and add it too
