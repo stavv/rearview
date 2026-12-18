@@ -8,6 +8,8 @@ A private voice coach for a police traffic stop, built on Cloudflare.
 
 **Demo:** https://rearview.stav-mir.workers.dev (Google sign-in; open it on a phone).
 
+**Demo video:** https://youtu.be/L8K4SMIfeuo (3 min: a test stop on a phone, then the summary).
+
 During a stop, Rearview listens and gives the driver short, calm lines: what they can say, based on their rights. After the stop, it writes a summary for a lawyer: the whole conversation with who spoke and when, and an overview of questions, answers and possible issues. Every line can be checked against the stored audio.
 
 ## The problem
